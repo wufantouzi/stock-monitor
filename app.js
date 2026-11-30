@@ -44,6 +44,7 @@ function renderWatchlist() {
   });
 }
 
+
 function addStock() {
   const input = document.getElementById('codeInput');
   let code = input.value.trim().toUpperCase();
