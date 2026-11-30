@@ -281,6 +281,7 @@ function calcKDJ(klines, n = 9, m1 = 3, m2 = 3) {
   };
 }
 
+
 // ================= 模拟数据生成 =================
 function generateMockKlines() {
   const klines = [];
