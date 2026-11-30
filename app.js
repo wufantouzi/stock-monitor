@@ -14,6 +14,10 @@ const PARAMS = {
   kdjN: 50,                  // KDJ 周期
 };
 
+// 指标参数（上面参数可以自己改）
+
+
+
 
 
 let chart, volumeChart, kdjChart;
