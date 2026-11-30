@@ -4,14 +4,17 @@ const DEFAULT_WATCHLIST = ['600519', '000001', '300750', '601318', '002594'];
 
 
 
-
 // 指标参数（可以自己改）
 const PARAMS = {
   ma: [5, 10, 20],          // 均线周期
+  
   bollPeriod: 20,           // 布林带周期
   bollStd: 2,               // 布林带标准差倍数
+  
   kdjN: 9,                  // KDJ 周期
 };
+
+
 
 let chart, volumeChart, kdjChart;
 let candleSeries, maSeries = {};
