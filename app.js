@@ -2,6 +2,8 @@
 const API_BASE = "https://vango-member-hhjebqnncv.cn-hangzhou.fcapp.run";
 const DEFAULT_WATCHLIST = ['600519', '000001', '300750', '601318', '002594'];
 
+
+
 // 指标参数（可以自己改）
 const PARAMS = {
   ma: [5, 10, 20],          // 均线周期
