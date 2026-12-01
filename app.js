@@ -519,6 +519,7 @@ function renderValResult(row) {
       </div>
     `;
   });
+  
 
   html += `</div>
     <p style="margin-top:14px;font-size:12px;color:#888;line-height:1.6;">
