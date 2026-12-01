@@ -1,25 +1,15 @@
-// ================= 配置（可在这里调整参数） =================
+// ================= 配置 =================
 const API_BASE = "https://vango-member-hhjebqnncv.cn-hangzhou.fcapp.run";
 const DEFAULT_WATCHLIST = ['600519', '000001', '300750', '601318', '002594'];
+const SESSION_KEY = "vango-session";
 
-
-
-
-// 指标参数（可以自己改）
+// 指标参数
 const PARAMS = {
-  ma: [6, 12, 24],          // 均线周期
-  
-  bollPeriod: 72,           // 布林带周期
-  bollStd: 2,               // 布林带标准差倍数
-  
-  kdjN: 50,                  // KDJ 周期
+  ma: [6, 12, 24],
+  bollPeriod: 72,
+  bollStd: 2,
+  kdjN: 50,
 };
-
-// 指标参数（上面参数可以自己改）
-
-
-
-
 
 let chart, volumeChart, kdjChart;
 let candleSeries, maSeries = {};
@@ -30,12 +20,18 @@ let kSeries, dSeries, jSeries;
 let currentCode = '600519';
 let watchlist = [];
 
+// 估值相关
+let valMarket = "cn";
+let valUser = null;
+
 // ================= 初始化 =================
 window.onload = () => {
   loadWatchlist();
   initCharts();
   renderWatchlist();
   loadData(currentCode);
+  restoreValSession();
+  renderValAccount();
 };
 
 // ================= 自选股 =================
@@ -101,7 +97,6 @@ function initCharts() {
     wickUpColor: '#ef5350', wickDownColor: '#26a69a',
   });
 
-  // 均线
   const maColors = ['#f5c542', '#2196f3', '#ab47bc', '#26a69a', '#ff9800'];
   PARAMS.ma.forEach((p, i) => {
     maSeries[p] = chart.addLineSeries({
@@ -111,12 +106,10 @@ function initCharts() {
     });
   });
 
-  // 布林带（上下轨统一颜色）
   bollMid = chart.addLineSeries({ color: '#f5c542', lineWidth: 2, title: 'BOLL中轨' });
   bollUp  = chart.addLineSeries({ color: '#9e9e9e', lineWidth: 1, lineStyle: 2, title: 'BOLL上轨' });
   bollLow = chart.addLineSeries({ color: '#9e9e9e', lineWidth: 1, lineStyle: 2, title: 'BOLL下轨' });
 
-  // 成交量
   volumeChart = LightweightCharts.createChart(document.getElementById('volume-chart'), {
     layout: { background: { color: '#0f0f0f' }, textColor: '#d1d4dc' },
     grid: { vertLines: { color: '#1e1e1e' }, horzLines: { color: '#1e1e1e' } },
@@ -125,7 +118,6 @@ function initCharts() {
   });
   volumeSeries = volumeChart.addHistogramSeries({ priceFormat: { type: 'volume' } });
 
-  // KDJ
   kdjChart = LightweightCharts.createChart(document.getElementById('kdj-chart'), {
     layout: { background: { color: '#0f0f0f' }, textColor: '#d1d4dc' },
     grid: { vertLines: { color: '#1e1e1e' }, horzLines: { color: '#1e1e1e' } },
@@ -144,7 +136,7 @@ function initCharts() {
   });
 }
 
-// ================= 加载数据 =================
+// ================= 加载K线数据 =================
 async function loadData(code) {
   const status = document.getElementById('status');
   const signalsDiv = document.getElementById('signals');
@@ -177,7 +169,6 @@ async function loadData(code) {
     const last = klines[klines.length - 1];
     const prev = klines[klines.length - 2];
 
-    // 更新图表
     candleSeries.setData(klines.map(k => ({
       time: k.time, open: k.open, high: k.high, low: k.low, close: k.close
     })));
@@ -200,14 +191,12 @@ async function loadData(code) {
     dSeries.setData(indicators.kdj.d);
     jSeries.setData(indicators.kdj.j);
 
-    // ========== 实用信息 ==========
     const changePct = last.changePercent || ((last.close - prev.close) / prev.close * 100).toFixed(2);
     const amp = last.amplitude || (((last.high - last.low) / prev.close * 100).toFixed(2) + '%');
     const turnover = last.turnover || '--';
 
     status.textContent = `${data.name || code}  现价:${last.close}  涨跌:${changePct}%  振幅:${amp}  换手:${turnover}`;
 
-    // ========== 信号逻辑 ==========
     const signals = generateSignals(klines, indicators);
     signalsDiv.textContent = signals.length ? `【信号】${signals.join('  |  ')}` : '暂无明显信号';
 
@@ -220,7 +209,7 @@ async function loadData(code) {
   }
 }
 
-// ================= 信号生成（核心） =================
+// ================= 信号生成 =================
 function generateSignals(klines, ind) {
   const signals = [];
   const len = klines.length;
@@ -238,31 +227,28 @@ function generateSignals(klines, ind) {
   const lastUp  = ind.boll.up[ind.boll.up.length - 1]?.value;
   const lastLow = ind.boll.low[ind.boll.low.length - 1]?.value;
 
-  // ----- BOLL 信号 -----
   if (last.close >= lastUp) signals.push('触及/突破BOLL上轨');
   if (last.close <= lastLow) signals.push('触及/跌破BOLL下轨');
   if (prev.close < lastMid && last.close > lastMid) signals.push('突破BOLL中轨');
   if (prev.close > lastMid && last.close < lastMid) signals.push('跌破BOLL中轨');
 
-  // ----- KDJ 信号 -----
   if (prevK < prevD && lastK > lastD) signals.push('KDJ金叉');
   if (prevK > prevD && lastK < lastD) signals.push('KDJ死叉');
   if (lastJ > 100) signals.push('KDJ超买(J>100)');
   if (lastJ < 0) signals.push('KDJ超卖(J<0)');
 
-  // ----- 均线信号 -----
-  const ma5 = ind.ma[5]?.[ind.ma[5].length - 1]?.value;
-  const ma10 = ind.ma[10]?.[ind.ma[10].length - 1]?.value;
-  const ma20 = ind.ma[20]?.[ind.ma[20].length - 1]?.value;
-  const prevMa5 = ind.ma[5]?.[ind.ma[5].length - 2]?.value;
-  const prevMa10 = ind.ma[10]?.[ind.ma[10].length - 2]?.value;
+  const ma5 = ind.ma[6]?.[ind.ma[6].length - 1]?.value;
+  const ma10 = ind.ma[12]?.[ind.ma[12].length - 1]?.value;
+  const ma20 = ind.ma[24]?.[ind.ma[24].length - 1]?.value;
+  const prevMa5 = ind.ma[6]?.[ind.ma[6].length - 2]?.value;
+  const prevMa10 = ind.ma[12]?.[ind.ma[12].length - 2]?.value;
 
   if (ma5 && ma10 && ma20) {
     if (ma5 > ma10 && ma10 > ma20) signals.push('均线多头排列');
     if (ma5 < ma10 && ma10 < ma20) signals.push('均线空头排列');
   }
-  if (prevMa5 < prevMa10 && ma5 > ma10) signals.push('MA5上穿MA10');
-  if (prevMa5 > prevMa10 && ma5 < ma10) signals.push('MA5下穿MA10');
+  if (prevMa5 < prevMa10 && ma5 > ma10) signals.push('MA6上穿MA12');
+  if (prevMa5 > prevMa10 && ma5 < ma10) signals.push('MA6下穿MA12');
 
   return signals;
 }
@@ -321,4 +307,224 @@ function calcKDJ(klines, n = 9) {
     jArr.push({ time: klines[i].time, value: +j.toFixed(2) });
   }
   return { k: kArr, d: dArr, j: jArr };
+}
+
+// ================= 估值 + 会员功能 =================
+function toggleValuation() {
+  const p = document.getElementById("valuation-panel");
+  p.style.display = p.style.display === "none" || !p.style.display ? "block" : "none";
+  if (p.style.display === "block") {
+    restoreValSession();
+    renderValAccount();
+  }
+}
+
+function switchValMarket(m) {
+  valMarket = m;
+  document.querySelectorAll(".market-btn").forEach(b => {
+    b.classList.toggle("active", b.dataset.market === m);
+  });
+  const input = document.getElementById("val-query");
+  if (input) {
+    input.placeholder = m === "us"
+      ? "输入美股代码或名称，如 AAPL / TSLA"
+      : "输入A股股票代码或名称，如 600519";
+    input.value = "";
+  }
+  document.getElementById("val-result").style.display = "none";
+  document.getElementById("val-paywall").style.display = "none";
+  document.getElementById("val-status").textContent = "";
+}
+
+function restoreValSession() {
+  try {
+    const raw = localStorage.getItem(SESSION_KEY);
+    valUser = raw ? JSON.parse(raw) : null;
+  } catch (e) {
+    valUser = null;
+  }
+}
+
+function renderValAccount() {
+  const el = document.getElementById("val-account");
+  const status = document.getElementById("member-status");
+  if (!valUser) {
+    if (el) el.textContent = "未登录";
+    if (status) status.textContent = "未登录";
+    return;
+  }
+  const level = valUser.level || "none";
+  const left = valUser.freeQueriesLeft ?? valUser.trialQueriesLeft ?? "-";
+  const phone = valUser.phone ? valUser.phone.slice(0,3) + "****" + valUser.phone.slice(7) : "";
+  if (el) el.textContent = `已登录 ${phone}  |  等级: ${level}  |  剩余次数: ${left}`;
+  if (status) status.textContent = `会员: ${level}`;
+}
+
+function showLogin() {
+  const m = document.getElementById("login-modal");
+  m.style.display = "grid";
+}
+function hideLogin() {
+  document.getElementById("login-modal").style.display = "none";
+}
+
+async function sendValSms() {
+  const phone = document.getElementById("login-phone").value.trim();
+  const msg = document.getElementById("login-msg");
+  if (!/^1\d{10}$/.test(phone)) {
+    msg.textContent = "请输入正确的11位手机号";
+    return;
+  }
+  msg.textContent = "发送中…";
+  try {
+    const res = await fetch(API_BASE + "/sms/send", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ phone })
+    });
+    const data = await res.json();
+    msg.textContent = data.message || (data.ok ? "验证码已发送" : "发送失败");
+  } catch (e) {
+    msg.textContent = "网络错误，请重试";
+  }
+}
+
+async function doValLogin() {
+  const phone = document.getElementById("login-phone").value.trim();
+  const code = document.getElementById("login-code").value.trim();
+  const msg = document.getElementById("login-msg");
+  if (!phone || !code) {
+    msg.textContent = "请填写手机号和验证码";
+    return;
+  }
+  msg.textContent = "登录中…";
+  try {
+    const res = await fetch(API_BASE + "/auth/login", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ phone, code })
+    });
+    const data = await res.json();
+    if (data.ok && data.user) {
+      valUser = data.user;
+      localStorage.setItem(SESSION_KEY, JSON.stringify(valUser));
+      renderValAccount();
+      hideLogin();
+      msg.textContent = "";
+    } else {
+      msg.textContent = data.message || "登录失败，请检查验证码";
+    }
+  } catch (e) {
+    msg.textContent = "网络错误";
+  }
+}
+
+async function doValLookup() {
+  const q = document.getElementById("val-query").value.trim();
+  const status = document.getElementById("val-status");
+  const resultBox = document.getElementById("val-result");
+  const paywall = document.getElementById("val-paywall");
+
+  resultBox.style.display = "none";
+  paywall.style.display = "none";
+  status.textContent = "正在查询…";
+
+  if (!q) {
+    status.textContent = "请输入股票代码或名称";
+    return;
+  }
+
+  const headers = {};
+  if (valUser && valUser.token) {
+    headers["Authorization"] = "Bearer " + valUser.token;
+  }
+
+  try {
+    // 1. lookup
+    const lookupUrl = `${API_BASE}/lookup?code=${encodeURIComponent(q)}&market=${valMarket}&t=${Date.now()}`;
+    const res = await fetch(lookupUrl, { headers, cache: "no-store" });
+    const data = await res.json();
+
+    if (!data.found) {
+      status.textContent = data.message || `没有找到「${q}」`;
+      return;
+    }
+
+    const item = data.item;
+    const code = item["代码"] || item.code || q;
+
+    // 更新剩余次数（如果后端返回）
+    if (data.trialQueriesLeft != null && valUser) {
+      valUser.trialQueriesLeft = data.trialQueriesLeft;
+      localStorage.setItem(SESSION_KEY, JSON.stringify(valUser));
+      renderValAccount();
+    }
+
+    // 2. 尝试 reveal
+    const revealUrl = `${API_BASE}/reveal?code=${encodeURIComponent(code)}&market=${valMarket}&order=MEMBER&phone=${valUser ? valUser.phone : ""}&token=${valUser ? valUser.token : ""}&t=${Date.now()}`;
+    const rRes = await fetch(revealUrl, { headers, cache: "no-store" });
+    const rData = await rRes.json();
+
+    if (rData.ok && rData.item) {
+      status.textContent = "";
+      renderValResult(rData.item);
+      return;
+    }
+
+    // 需要付费 / 无权限
+    status.textContent = "";
+    paywall.style.display = "block";
+    paywall.innerHTML = `
+      <div style="text-align:center;">
+        <p style="font-size:16px;margin-bottom:8px;">${item["名称"] || item.name || ""} <span style="color:#aaa">(${code})</span></p>
+        <p style="color:#ff9800;margin-bottom:12px;">当前无会员权限或免费次数已用完</p>
+        <p style="font-size:13px;color:#aaa;line-height:1.6;">
+          开通会员后可无限次查询完整估值。<br>
+          请到原估值站开通，或添加微信：<b>TrustFan2</b><br>
+          推特：@ai18431588
+        </p>
+        <button class="gold" style="margin-top:16px;" onclick="window.open('https://fandy6158.github.io/stock-web-vango/','_blank')">
+          去开通会员
+        </button>
+      </div>
+    `;
+  } catch (err) {
+    console.error(err);
+    status.textContent = "查询失败：" + err.message;
+  }
+}
+
+function renderValResult(row) {
+  const box = document.getElementById("val-result");
+  box.style.display = "block";
+
+  const skip = { "代码": 1, "名称": 1, "行业": 1, code: 1, name: 1, industry: 1 };
+  let html = `
+    <div style="margin-bottom:8px;">
+      <span style="color:#f5c542;font-size:13px;">${row["代码"] || row.code || ""}</span>
+      <h3 style="margin:4px 0;font-size:20px;">${row["名称"] || row.name || "未知"}</h3>
+      <div style="font-size:13px;color:#888;">${row["行业"] || row.industry || ""}</div>
+    </div>
+    <div class="val-grid">
+  `;
+
+  Object.keys(row).forEach(key => {
+    if (skip[key]) return;
+    const val = String(row[key] == null ? "" : row[key]).trim();
+    if (!val) return;
+    html += `
+      <div class="val-cell">
+        <div class="k">${key}</div>
+        <div class="v">${val}</div>
+      </div>
+    `;
+  });
+
+  html += `</div>
+    <p style="margin-top:14px;font-size:12px;color:#888;line-height:1.6;">
+      说明：以上为作者维护的量化估值结果，仅供投资参考，不保证绝对收益。<br>
+      一般情况下，收盘价低于参考估价越多，安全性相对越高。
+    </p>
+  `;
+  box.innerHTML = html;
 }
