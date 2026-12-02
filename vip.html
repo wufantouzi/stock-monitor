@@ -1,1 +1,194 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>开通会员 - WuFan 估价数值查询</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "PingFang SC", "Microsoft YaHei", sans-serif;
+      background: #0f0f0f;
+      color: #e0e0e0;
+      min-height: 100vh;
+      padding: 24px 16px 40px;
+    }
+    .wrap {
+      max-width: 860px;
+      margin: 0 auto;
+    }
+    .top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 24px;
+      flex-wrap: wrap;
+    }
+    .top h1 {
+      font-size: 20px;
+      color: #f0d48a;
+      font-weight: 700;
+    }
+    .back {
+      display: inline-block;
+      padding: 8px 14px;
+      border-radius: 8px;
+      background: #222;
+      color: #eee;
+      text-decoration: none;
+      border: 1px solid #333;
+      font-size: 14px;
+    }
+    .back:hover { background: #2a2a2a; }
+    .notice {
+      background: #1a1a1a;
+      border: 1px solid #333;
+      border-radius: 12px;
+      padding: 16px 18px;
+      margin-bottom: 20px;
+      line-height: 1.7;
+      font-size: 14px;
+      color: #ccc;
+    }
+    .notice strong { color: #ff9800; }
+    .notice .contact {
+      margin-top: 10px;
+      color: #f0d48a;
+      font-weight: 600;
+    }
+    .cards {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+    }
+    @media (max-width: 700px) {
+      .cards { grid-template-columns: 1fr; }
+    }
+    .card {
+      background: #161616;
+      border: 1px solid #333;
+      border-radius: 14px;
+      padding: 20px 18px 18px;
+      display: flex;
+      flex-direction: column;
+    }
+    .card .tag {
+      display: inline-block;
+      font-size: 12px;
+      color: #1a1406;
+      background: linear-gradient(180deg, #f0d48a, #c9a14a);
+      padding: 4px 10px;
+      border-radius: 20px;
+      font-weight: 700;
+      margin-bottom: 12px;
+      width: fit-content;
+    }
+    .card .price {
+      font-size: 36px;
+      font-weight: 800;
+      color: #fff;
+      line-height: 1.1;
+    }
+    .card .price span {
+      font-size: 14px;
+      color: #888;
+      font-weight: 500;
+      margin-left: 4px;
+    }
+    .card .days {
+      color: #aaa;
+      font-size: 13px;
+      margin: 6px 0 14px;
+    }
+    .card ul {
+      list-style: none;
+      flex: 1;
+      margin-bottom: 16px;
+    }
+    .card li {
+      position: relative;
+      padding-left: 16px;
+      margin-bottom: 8px;
+      font-size: 13px;
+      color: #ccc;
+      line-height: 1.5;
+    }
+    .card li::before {
+      content: "•";
+      position: absolute;
+      left: 0;
+      color: #f0d48a;
+    }
+    .card .btn {
+      display: block;
+      text-align: center;
+      padding: 12px 14px;
+      border-radius: 10px;
+      background: linear-gradient(180deg, #f0d48a, #c9a14a);
+      color: #1a1406;
+      font-weight: 700;
+      text-decoration: none;
+      font-size: 15px;
+      border: none;
+      cursor: pointer;
+    }
+    .card .btn:hover { filter: brightness(1.05); }
+    .footer-tip {
+      margin-top: 22px;
+      font-size: 13px;
+      color: #888;
+      line-height: 1.7;
+      text-align: center;
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="top">
+      <h1>开通会员</h1>
+      <a class="back" href="./">返回查询页</a>
+    </div>
 
+    <div class="notice">
+      <p><strong>开通说明</strong></p>
+      <p>1）选择需要的会员档位</p>
+      <p>2）添加微信 / QQ / 推特联系开通即可</p>
+      <p>3）开通后一般很快生效，可直接回本站登录使用估值查询与自选功能</p>
+      <p class="contact">
+        微信：TrustFan2<br />
+        QQ：755407305<br />
+        推特：@ai18431588
+      </p>
+    </div>
+
+    <div class="cards">
+      <div class="card">
+        <div class="tag">A股估价查询VIP</div>
+        <div class="price">599<span>元</span></div>
+        <div class="days">365 天</div>
+        <ul>
+          <li>365 天内不限次数查询 5000 多只 A股多种估值模型</li>
+          <li>专为只需A股估价工具的用户设计</li>
+        </ul>
+        <a class="btn" href="#" onclick="alert('请添加微信 TrustFan2 或 QQ 755407305 联系开通A股VIP'); return false;">联系开通 A股VIP</a>
+      </div>
+
+      <div class="card">
+        <div class="tag">美股估价查询VIP</div>
+        <div class="price">599<span>元</span></div>
+        <div class="days">365 天</div>
+        <ul>
+          <li>365 天内不限次数查询 3000 多只美股多种估值模型</li>
+          <li>专为只需美股估价工具的用户设计</li>
+        </ul>
+        <a class="btn" href="#" onclick="alert('请添加微信 TrustFan2 或 QQ 755407305 联系开通美股VIP'); return false;">联系开通 美股VIP</a>
+      </div>
+    </div>
+
+    <p class="footer-tip">
+      开通后请使用手机号登录本站。如有疑问，直接联系微信 TrustFan2。
+    </p>
+  </div>
+</body>
+</html>
