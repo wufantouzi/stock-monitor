@@ -1,6 +1,7 @@
 const API_BASE = "https://vango-member-hhjebqnncv.cn-hangzhou.fcapp.run";
 const DEFAULT_CODE = "600600";
-const DEFAULT_WATCHLIST = [DEFAULT_CODE];
+const DEFAULT_US_CODE = "AAPL";
+const DEFAULT_WATCHLIST = [DEFAULT_CODE, DEFAULT_US_CODE];
 const MAX_WATCH = 5;
 const SESSION_KEY = "vango-session";
 const PARAMS = { ma: [5, 10, 30], bollMid: 72, bollVar: 72, bollMult: 2, kdjN: 50 };
@@ -8,10 +9,10 @@ const PARAMS = { ma: [5, 10, 30], bollMid: 72, bollVar: 72, bollMult: 2, kdjN: 5
 let chart, volumeChart, kdjChart;
 let candleSeries, maSeries = {};
 let bollMid, bollUp, bollLow, volumeSeries, kSeries, dSeries, jSeries;
-let currentCode = DEFAULT_CODE;
+let currentCode = DEFAULT_US_CODE;   // 默认打开 AAPL
 let watchlist = [];
 let watchMeta = {};
-let valMarket = "cn";
+let valMarket = "us";               // 默认美股
 let valUser = null;
 let syncing = false;
 
@@ -46,6 +47,7 @@ window.onload = () => {
   renderWatchlist();
   renderValAccount();
   document.getElementById("val-query").value = currentCode;
+  switchValMarket(detectMarket(currentCode), false);
 
   try {
     initCharts();
@@ -106,8 +108,9 @@ function loadWatchlist() {
     watchlist = [...DEFAULT_WATCHLIST];
   }
   if (!isMember()) {
-    watchlist = [DEFAULT_CODE];
-    currentCode = DEFAULT_CODE;
+    // 非会员只保留默认1只，这里默认 AAPL
+    watchlist = [DEFAULT_US_CODE];
+    currentCode = DEFAULT_US_CODE;
     saveWatchlist();
     return;
   }
@@ -116,7 +119,7 @@ function loadWatchlist() {
     saveWatchlist();
   }
   if (!watchlist.length) {
-    watchlist = [DEFAULT_CODE];
+    watchlist = [DEFAULT_US_CODE];
     saveWatchlist();
   }
   if (!watchlist.includes(currentCode)) currentCode = watchlist[0];
@@ -430,7 +433,6 @@ function initCharts() {
     lastValueVisible: true,
   });
 
-  // 拖动任意图：三图一起动（逻辑范围，更稳）
   function syncFrom(source) {
     if (syncing) return;
     const logicalRange = source.timeScale().getVisibleLogicalRange();
@@ -442,7 +444,6 @@ function initCharts() {
         volumeChart.timeScale().setVisibleLogicalRange(logicalRange);
       if (source !== kdjChart) kdjChart.timeScale().setVisibleLogicalRange(logicalRange);
     } catch (e) {
-      // ignore
     } finally {
       setTimeout(() => {
         syncing = false;
@@ -660,9 +661,6 @@ function calcBOLLTongDaXin(klines, midPeriod = 72, varPeriod = 73, mult = 2) {
   return { mid, up, low };
 }
 
-
-
-
 function calcKDJ(klines, n) {
   const kArr = [],
     dArr = [],
@@ -670,7 +668,6 @@ function calcKDJ(klines, n) {
   let k = 50,
     d = 50;
   for (let i = 0; i < klines.length; i++) {
-    // 前面计算期：用 NaN 占位，保证和主图 bar 数量一致，才能对齐拖动
     if (i < n - 1) {
       kArr.push({ time: klines[i].time, value: NaN });
       dArr.push({ time: klines[i].time, value: NaN });
@@ -690,15 +687,6 @@ function calcKDJ(klines, n) {
   }
   return { k: kArr, d: dArr, j: jArr };
 }
-
-
-
-
-
-
-
-
-
 
 function switchValMarket(m, clear = true) {
   valMarket = m;
@@ -752,8 +740,8 @@ function renderValAccount() {
 function logout() {
   valUser = null;
   localStorage.removeItem(SESSION_KEY);
-  watchlist = [DEFAULT_CODE];
-  currentCode = DEFAULT_CODE;
+  watchlist = [DEFAULT_US_CODE];
+  currentCode = DEFAULT_US_CODE;
   saveWatchlist();
   renderValAccount();
   renderWatchlist();
@@ -761,7 +749,7 @@ function logout() {
   document.getElementById("val-paywall").style.display = "none";
   document.getElementById("val-status").textContent = "已退出登录";
   hideLogin();
-  loadData(DEFAULT_CODE);
+  loadData(DEFAULT_US_CODE);
   refreshWatchMeta();
 }
 
@@ -889,14 +877,7 @@ async function doValLookup() {
       " (" +
       code +
       ")</p><p style='color:#ff9800'>需会员或次数已用完</p>" +
-      
-   //   "<button type='button' class='gold' onclick=\"window.open('https://fandy6158.github.io/stock-web-vango/','_blank')\">去开通</button></div>";
-
-    "<button type='button' class='gold' onclick=\"window.open('./vip.html','_blank')\">去开通</button>"
-
-
-    
-    
+      "<button type='button' class='gold' onclick=\"window.open('./vip.html','_blank')\">去开通</button></div>";
   } catch (err) {
     status.textContent = "查询失败：" + err.message;
   }
