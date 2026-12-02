@@ -3,19 +3,15 @@ const DEFAULT_WATCHLIST = ["600519", "000001", "300750", "601318", "AAPL"];
 const SESSION_KEY = "vango-session";
 const PARAMS = { ma: [5, 10, 30], bollMid: 72, bollVar: 72, bollMult: 2, kdjN: 50 };
 
-
-
 let chart, volumeChart, kdjChart;
 let candleSeries, maSeries = {};
 let bollMid, bollUp, bollLow, volumeSeries, kSeries, dSeries, jSeries;
 let currentCode = "600519";
 let watchlist = [];
-/** 自选缓存：code -> { name, changePercent } */
 let watchMeta = {};
 let valMarket = "cn";
 let valUser = null;
 let syncing = false;
-let syncTimer = null;
 
 window.onload = () => {
   document.getElementById("btnAdd").onclick = addStock;
@@ -213,7 +209,6 @@ function initCharts() {
     textColor: "#d1d4dc",
   };
 
-  // 按住左键左右拖；滚轮缩放
   const interaction = {
     handleScroll: {
       mouseWheel: true,
@@ -312,32 +307,27 @@ function initCharts() {
   dSeries = kdjChart.addLineSeries({ color: "#2196f3", lineWidth: 1, priceLineVisible: false });
   jSeries = kdjChart.addLineSeries({ color: "#ef5350", lineWidth: 1, priceLineVisible: false });
 
-  // 拖动过程中防抖同步，避免三图互相抢 range 导致拖不动
-  function scheduleSync(source) {
+  // 拖动时三图一起动，松手停在当前位置（不弹回）
+  function syncFrom(source) {
     if (syncing) return;
-    clearTimeout(syncTimer);
-    syncTimer = setTimeout(() => {
-      try {
-        const range = source.timeScale().getVisibleRange();
-        if (!range) return;
-        syncing = true;
-        [chart, volumeChart, kdjChart].forEach((c) => {
-          if (c !== source) {
-            try {
-              c.timeScale().setVisibleRange(range);
-            } catch (e) {}
-          }
-        });
-      } catch (e) {
-      } finally {
+    const range = source.timeScale().getVisibleRange();
+    if (!range || range.from == null || range.to == null) return;
+    syncing = true;
+    try {
+      if (source !== chart) chart.timeScale().setVisibleRange(range);
+      if (source !== volumeChart) volumeChart.timeScale().setVisibleRange(range);
+      if (source !== kdjChart) kdjChart.timeScale().setVisibleRange(range);
+    } catch (e) {
+    } finally {
+      requestAnimationFrame(() => {
         syncing = false;
-      }
-    }, 50);
+      });
+    }
   }
 
-  chart.timeScale().subscribeVisibleTimeRangeChange(() => scheduleSync(chart));
-  volumeChart.timeScale().subscribeVisibleTimeRangeChange(() => scheduleSync(volumeChart));
-  kdjChart.timeScale().subscribeVisibleTimeRangeChange(() => scheduleSync(kdjChart));
+  chart.timeScale().subscribeVisibleTimeRangeChange(() => syncFrom(chart));
+  volumeChart.timeScale().subscribeVisibleTimeRangeChange(() => syncFrom(volumeChart));
+  kdjChart.timeScale().subscribeVisibleTimeRangeChange(() => syncFrom(kdjChart));
 
   const resize = () => {
     const m = document.getElementById("main-chart");
@@ -362,7 +352,9 @@ function alignAllTimeScales() {
     syncing = true;
     volumeChart.timeScale().setVisibleRange(tr);
     kdjChart.timeScale().setVisibleRange(tr);
-    syncing = false;
+    requestAnimationFrame(() => {
+      syncing = false;
+    });
   } catch (e) {
     syncing = false;
   }
@@ -451,6 +443,7 @@ async function loadData(code) {
       ? "【信号】" + signals.join(" | ")
       : "暂无明显信号";
 
+    // 仅加载完成后铺满一次，之后拖动不再 fitContent
     requestAnimationFrame(() => {
       alignAllTimeScales();
       requestAnimationFrame(alignAllTimeScales);
@@ -512,12 +505,12 @@ function calcMA(klines, period) {
 /**
  * MID:=MA(C,72);
  * VAR1:=POW((C-MID),2);
- * VAR2:=MA(VAR1,72);
+ * VAR2:=MA(VAR1,73);
  * VAR3:=SQRT(VAR2);
  * UPPER:=MID+2*VAR3;
  * LOWER:=MID-2*VAR3;
  */
-function calcBOLLTongDaXin(klines, midPeriod = 72, varPeriod = 72, mult = 2) {
+function calcBOLLTongDaXin(klines, midPeriod = 72, varPeriod = 73, mult = 2) {
   const n = klines.length;
   const closes = klines.map((k) => k.close);
   const midArr = new Array(n).fill(null);
