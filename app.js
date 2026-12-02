@@ -659,6 +659,9 @@ function calcBOLLTongDaXin(klines, midPeriod = 72, varPeriod = 73, mult = 2) {
   return { mid, up, low };
 }
 
+
+
+
 function calcKDJ(klines, n) {
   const kArr = [],
     dArr = [],
@@ -666,7 +669,13 @@ function calcKDJ(klines, n) {
   let k = 50,
     d = 50;
   for (let i = 0; i < klines.length; i++) {
-    if (i < n - 1) continue;
+    // 前面计算期：用 NaN 占位，保证和主图 bar 数量一致，才能对齐拖动
+    if (i < n - 1) {
+      kArr.push({ time: klines[i].time, value: NaN });
+      dArr.push({ time: klines[i].time, value: NaN });
+      jArr.push({ time: klines[i].time, value: NaN });
+      continue;
+    }
     const slice = klines.slice(i - n + 1, i + 1);
     const high = Math.max(...slice.map((x) => x.high));
     const low = Math.min(...slice.map((x) => x.low));
@@ -680,6 +689,15 @@ function calcKDJ(klines, n) {
   }
   return { k: kArr, d: dArr, j: jArr };
 }
+
+
+
+
+
+
+
+
+
 
 function switchValMarket(m, clear = true) {
   valMarket = m;
