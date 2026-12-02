@@ -1,13 +1,15 @@
 const API_BASE = "https://vango-member-hhjebqnncv.cn-hangzhou.fcapp.run";
 const DEFAULT_WATCHLIST = ["600519", "000001", "300750", "601318", "AAPL"];
 const SESSION_KEY = "vango-session";
-const PARAMS = { ma: [5, 10, 30], bollPeriod: 72, bollStd: 2.68, kdjN: 50 };
+const PARAMS = { ma: [6, 12, 24], bollMid: 72, bollVar: 73, bollMult: 2, kdjN: 50 };
 
 let chart, volumeChart, kdjChart;
 let candleSeries, maSeries = {};
 let bollMid, bollUp, bollLow, volumeSeries, kSeries, dSeries, jSeries;
 let currentCode = "600519";
 let watchlist = [];
+/** 自选缓存：code -> { name, changePercent } */
+let watchMeta = {};
 let valMarket = "cn";
 let valUser = null;
 let syncing = false;
@@ -39,6 +41,7 @@ window.onload = () => {
   renderValAccount();
   document.getElementById("val-query").value = currentCode;
   loadData(currentCode);
+  refreshWatchMeta();
 };
 
 function detectMarket(code) {
@@ -61,27 +64,94 @@ function loadWatchlist() {
 function saveWatchlist() {
   localStorage.setItem("stock_watchlist", JSON.stringify(watchlist));
 }
+
 function renderWatchlist() {
   const container = document.getElementById("watchlist");
   container.innerHTML = "";
   watchlist.forEach((code) => {
+    const meta = watchMeta[code] || {};
+    const name = meta.name || "--";
+    let chgText = "--";
+    let chgClass = "flat";
+    if (meta.changePercent != null && meta.changePercent !== "") {
+      const n = parseFloat(meta.changePercent);
+      if (!isNaN(n)) {
+        chgText = (n > 0 ? "+" : "") + n.toFixed(2) + "%";
+        chgClass = n > 0 ? "up" : n < 0 ? "down" : "flat";
+      } else {
+        chgText = String(meta.changePercent);
+      }
+    }
+
     const div = document.createElement("div");
     div.className = "watch-item" + (code === currentCode ? " active" : "");
-    const name = document.createElement("span");
-    name.textContent = code;
-    name.onclick = () => switchStock(code);
+
+    const cEl = document.createElement("span");
+    cEl.className = "code";
+    cEl.textContent = code;
+
+    const nEl = document.createElement("span");
+    nEl.className = "name";
+    nEl.textContent = name;
+    nEl.title = name;
+
+    const pEl = document.createElement("span");
+    pEl.className = "chg " + chgClass;
+    pEl.textContent = chgText;
+
     const rm = document.createElement("span");
     rm.className = "remove";
-    rm.textContent = "✕";
+    rm.textContent = "×";
     rm.onclick = (e) => {
       e.stopPropagation();
       removeStock(code);
     };
-    div.appendChild(name);
+
+    div.appendChild(cEl);
+    div.appendChild(nEl);
+    div.appendChild(pEl);
     div.appendChild(rm);
+    div.onclick = (e) => {
+      if (e.target === rm) return;
+      switchStock(code);
+    };
     container.appendChild(div);
   });
 }
+
+/** 批量刷新自选名称+涨幅（轻量 K 线） */
+async function refreshWatchMeta() {
+  const tasks = watchlist.map(async (code) => {
+    try {
+      const market = detectMarket(code);
+      const url =
+        API_BASE +
+        "/kline?code=" +
+        encodeURIComponent(code) +
+        "&market=" +
+        market +
+        "&period=day&limit=5&t=" +
+        Date.now();
+      const res = await fetch(url, { cache: "no-store" });
+      if (!res.ok) return;
+      const data = await res.json();
+      if (!data.ok || !data.klines || !data.klines.length) return;
+      const last = data.klines[data.klines.length - 1];
+      const prev = data.klines[data.klines.length - 2];
+      let chg = last.changePercent;
+      if (chg == null && prev) {
+        chg = (((+last.close - +prev.close) / +prev.close) * 100).toFixed(2);
+      }
+      watchMeta[code] = {
+        name: data.name || code,
+        changePercent: chg != null ? String(chg) : "",
+      };
+    } catch (e) {}
+  });
+  await Promise.all(tasks);
+  renderWatchlist();
+}
+
 function addStock() {
   const code = normalizeCode(document.getElementById("codeInput").value);
   if (!code) {
@@ -94,6 +164,7 @@ function addStock() {
   }
   document.getElementById("codeInput").value = "";
   switchStock(code);
+  refreshWatchMeta();
 }
 function removeStock(code) {
   watchlist = watchlist.filter((c) => c !== code);
@@ -125,6 +196,7 @@ function onQueryClick() {
   }
   document.getElementById("codeInput").value = code;
   switchStock(code);
+  refreshWatchMeta();
 }
 
 function initCharts() {
@@ -211,23 +283,10 @@ function initCharts() {
     rightPriceScale: { borderColor: "#333", visible: true },
     timeScale: { ...timeScaleCommon, visible: false },
   });
-  kSeries = kdjChart.addLineSeries({
-    color: "#f5c542",
-    lineWidth: 1,
-    priceLineVisible: false,
-  });
-  dSeries = kdjChart.addLineSeries({
-    color: "#2196f3",
-    lineWidth: 1,
-    priceLineVisible: false,
-  });
-  jSeries = kdjChart.addLineSeries({
-    color: "#ef5350",
-    lineWidth: 1,
-    priceLineVisible: false,
-  });
+  kSeries = kdjChart.addLineSeries({ color: "#f5c542", lineWidth: 1, priceLineVisible: false });
+  dSeries = kdjChart.addLineSeries({ color: "#2196f3", lineWidth: 1, priceLineVisible: false });
+  jSeries = kdjChart.addLineSeries({ color: "#ef5350", lineWidth: 1, priceLineVisible: false });
 
-  // 按「日期时间」双向同步（解决 KDJ 点数少导致对不齐）
   function bindTimeSync(source, targets) {
     source.timeScale().subscribeVisibleTimeRangeChange((range) => {
       if (syncing || !range) return;
@@ -259,7 +318,6 @@ function initCharts() {
   setTimeout(resize, 300);
 }
 
-/** 三图强制对齐到同一时间窗口 */
 function alignAllTimeScales() {
   try {
     chart.timeScale().fitContent();
@@ -310,14 +368,20 @@ async function loadData(code) {
       low: +k.low,
       close: +k.close,
       volume: +k.volume || 0,
-      amplitude: k.amplitude != null ? String(k.amplitude) : "",
       changePercent: k.changePercent != null ? String(k.changePercent) : "",
-      turnover: k.turnover != null ? String(k.turnover) : "",
     }));
 
     const ind = calculateIndicators(klines);
     const last = klines[klines.length - 1];
     const prev = klines[klines.length - 2];
+
+    // 更新自选缓存
+    let chg = last.changePercent;
+    if (!chg && prev) {
+      chg = (((last.close - prev.close) / prev.close) * 100).toFixed(2);
+    }
+    watchMeta[code] = { name: data.name || code, changePercent: chg };
+    renderWatchlist();
 
     candleSeries.setData(
       klines.map((k) => ({
@@ -339,14 +403,12 @@ async function loadData(code) {
         color: k.close >= k.open ? "rgba(239,83,80,0.6)" : "rgba(38,166,154,0.6)",
       }))
     );
-    // KDJ 与 K 线同一套日期（前段无值的日期不画线，但时间轴一致）
     kSeries.setData(ind.kdj.k);
     dSeries.setData(ind.kdj.d);
     jSeries.setData(ind.kdj.j);
 
     const changePct =
-      last.changePercent ||
-      (((last.close - prev.close) / prev.close) * 100).toFixed(2);
+      chg || (((last.close - prev.close) / prev.close) * 100).toFixed(2);
     status.textContent =
       (data.name || code) + "  现价:" + last.close + "  涨跌:" + changePct + "%";
     const signals = generateSignals(klines, ind);
@@ -354,7 +416,6 @@ async function loadData(code) {
       ? "【信号】" + signals.join(" | ")
       : "暂无明显信号";
 
-    // 主图 fit 后，量能 + KDJ 跟同一时间范围
     requestAnimationFrame(() => {
       alignAllTimeScales();
       requestAnimationFrame(alignAllTimeScales);
@@ -398,7 +459,7 @@ function calculateIndicators(klines) {
   PARAMS.ma.forEach((p) => (ma[p] = calcMA(klines, p)));
   return {
     ma,
-    boll: calcBOLL(klines, PARAMS.bollPeriod, PARAMS.bollStd),
+    boll: calcBOLLTongDaXin(klines, PARAMS.bollMid, PARAMS.bollVar, PARAMS.bollMult),
     kdj: calcKDJ(klines, PARAMS.kdjN),
   };
 }
@@ -413,23 +474,57 @@ function calcMA(klines, period) {
   return result;
 }
 
-function calcBOLL(klines, period, stdDev) {
+/**
+ * 通达信逻辑:
+ * MID:=MA(C,72);
+ * VAR1:=POW((C-MID),2);
+ * VAR2:=MA(VAR1,73);
+ * VAR3:=SQRT(VAR2);
+ * UPPER:=MID+2*VAR3;
+ * LOWER:=MID-2*VAR3;
+ */
+function calcBOLLTongDaXin(klines, midPeriod = 72, varPeriod = 73, mult = 2) {
+  const n = klines.length;
+  const closes = klines.map((k) => k.close);
+  const midArr = new Array(n).fill(null);
+  const var1Arr = new Array(n).fill(null);
   const mid = [],
     up = [],
     low = [];
-  for (let i = period - 1; i < klines.length; i++) {
-    const slice = klines.slice(i - period + 1, i + 1).map((k) => k.close);
-    const mean = slice.reduce((a, b) => a + b, 0) / period;
-    const variance = slice.reduce((a, b) => a + (b - mean) ** 2, 0) / period;
-    const std = Math.sqrt(variance);
-    mid.push({ time: klines[i].time, value: +mean.toFixed(2) });
-    up.push({ time: klines[i].time, value: +(mean + stdDev * std).toFixed(2) });
-    low.push({ time: klines[i].time, value: +(mean - stdDev * std).toFixed(2) });
+
+  for (let i = 0; i < n; i++) {
+    if (i >= midPeriod - 1) {
+      let sum = 0;
+      for (let j = 0; j < midPeriod; j++) sum += closes[i - j];
+      midArr[i] = sum / midPeriod;
+      var1Arr[i] = Math.pow(closes[i] - midArr[i], 2);
+    }
+  }
+
+  for (let i = 0; i < n; i++) {
+    if (i < midPeriod - 1 + varPeriod - 1) continue;
+    // VAR2 = MA(VAR1, 73)：需要连续 73 个有效 VAR1
+    let ok = true;
+    let sumV = 0;
+    for (let j = 0; j < varPeriod; j++) {
+      const v = var1Arr[i - j];
+      if (v == null) {
+        ok = false;
+        break;
+      }
+      sumV += v;
+    }
+    if (!ok || midArr[i] == null) continue;
+    const var2 = sumV / varPeriod;
+    const var3 = Math.sqrt(var2);
+    const m = midArr[i];
+    mid.push({ time: klines[i].time, value: +m.toFixed(2) });
+    up.push({ time: klines[i].time, value: +(m + mult * var3).toFixed(2) });
+    low.push({ time: klines[i].time, value: +(m - mult * var3).toFixed(2) });
   }
   return { mid, up, low };
 }
 
-/** KDJ：每个交易日都输出点，前 N-1 日用 null，保证与 K 线日期一一对应 */
 function calcKDJ(klines, n) {
   const kArr = [],
     dArr = [],
@@ -437,14 +532,7 @@ function calcKDJ(klines, n) {
   let k = 50,
     d = 50;
   for (let i = 0; i < klines.length; i++) {
-    const t = klines[i].time;
-    if (i < n - 1) {
-      // 占位：同一天没有有效值，时间轴仍对齐
-      kArr.push({ time: t, value: undefined });
-      dArr.push({ time: t, value: undefined });
-      jArr.push({ time: t, value: undefined });
-      continue;
-    }
+    if (i < n - 1) continue;
     const slice = klines.slice(i - n + 1, i + 1);
     const high = Math.max(...slice.map((x) => x.high));
     const low = Math.min(...slice.map((x) => x.low));
@@ -452,17 +540,11 @@ function calcKDJ(klines, n) {
     k = (2 / 3) * k + (1 / 3) * rsv;
     d = (2 / 3) * d + (1 / 3) * k;
     const j = 3 * k - 2 * d;
-    kArr.push({ time: t, value: +k.toFixed(2) });
-    dArr.push({ time: t, value: +d.toFixed(2) });
-    jArr.push({ time: t, value: +j.toFixed(2) });
+    kArr.push({ time: klines[i].time, value: +k.toFixed(2) });
+    dArr.push({ time: klines[i].time, value: +d.toFixed(2) });
+    jArr.push({ time: klines[i].time, value: +j.toFixed(2) });
   }
-  // Lightweight Charts 不接受 undefined，过滤掉无效点，但起止时间与 K 线一致
-  // 实际 setData 用有效点；时间轴用 setVisibleRange 按日期对齐
-  return {
-    k: kArr.filter((p) => p.value !== undefined),
-    d: dArr.filter((p) => p.value !== undefined),
-    j: jArr.filter((p) => p.value !== undefined),
-  };
+  return { k: kArr, d: dArr, j: jArr };
 }
 
 function switchValMarket(m, clear = true) {
