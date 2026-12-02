@@ -4,7 +4,7 @@ const DEFAULT_CODE = "600600";
 const DEFAULT_WATCHLIST = [DEFAULT_CODE];
 const MAX_WATCH = 5;
 const SESSION_KEY = "vango-session";
-const PARAMS = { ma: [6, 12, 24], bollMid: 72, bollVar: 73, bollMult: 2, kdjN: 50 };
+const PARAMS = { ma: [5, 10, 15], bollMid: 72, bollVar: 72, bollMult: 2, kdjN: 50 };
 
 let chart, volumeChart, kdjChart;
 let candleSeries, maSeries = {};
