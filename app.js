@@ -889,7 +889,13 @@ async function doValLookup() {
       " (" +
       code +
       ")</p><p style='color:#ff9800'>需会员或次数已用完</p>" +
-      "<button type='button' class='gold' onclick=\"window.open('https://fandy6158.github.io/stock-web-vango/','_blank')\">去开通</button></div>";
+      
+   //   "<button type='button' class='gold' onclick=\"window.open('https://fandy6158.github.io/stock-web-vango/','_blank')\">去开通</button></div>";
+
+    "<button type='button' class='gold' onclick=\"window.open('./vip.html','_blank')\">去开通</button>"
+
+
+    
   } catch (err) {
     status.textContent = "查询失败：" + err.message;
   }
