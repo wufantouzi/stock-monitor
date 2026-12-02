@@ -6,6 +6,7 @@ const MAX_WATCH = 5;
 const SESSION_KEY = "vango-session";
 const PARAMS = { ma: [5, 10, 15], bollMid: 72, bollVar: 72, bollMult: 2, kdjN: 50 };
 
+
 let chart, volumeChart, kdjChart;
 let candleSeries, maSeries = {};
 let bollMid, bollUp, bollLow, volumeSeries, kSeries, dSeries, jSeries;
