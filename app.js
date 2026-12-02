@@ -1,5 +1,4 @@
 // ================= 配置 =================
-// K线与估值均经服务端；K线约定后端使用 AKShare，前端不直连东方财富
 const API_BASE = "https://vango-member-hhjebqnncv.cn-hangzhou.fcapp.run";
 const DEFAULT_WATCHLIST = ["600519", "000001", "300750", "601318", "AAPL"];
 const SESSION_KEY = "vango-session";
@@ -31,7 +30,6 @@ window.onload = () => {
   loadData(currentCode);
   restoreValSession();
   renderValAccount();
-  // 左侧估值输入同步当前代码
   const vq = document.getElementById("val-query");
   if (vq) vq.value = currentCode;
 };
@@ -99,9 +97,11 @@ function switchStock(code) {
   doValLookup();
 }
 
-// 顶栏「查询」：同步估值 + K线
 function onQueryClick() {
-  const code = normalizeCode(document.getElementById("codeInput").value || document.getElementById("val-query").value);
+  const code = normalizeCode(
+    document.getElementById("codeInput").value ||
+      document.getElementById("val-query").value
+  );
   if (!code) {
     document.getElementById("status").textContent = "请输入股票代码";
     return;
@@ -110,8 +110,8 @@ function onQueryClick() {
     watchlist.unshift(code);
     saveWatchlist();
   }
-  switchStock(code);
   document.getElementById("codeInput").value = code;
+  switchStock(code);
 }
 
 // ================= 图表 =================
@@ -170,23 +170,16 @@ function initCharts() {
       kdjChart.timeScale().setVisibleLogicalRange(range);
     }
   });
-
-  window.addEventListener("resize", () => {
-    // Lightweight Charts 会随容器变化，触发一次 fit 更稳
-    try {
-      chart.timeScale().fitContent();
-    } catch (e) {}
-  });
 }
 
-// ================= K线：仅经服务端（后端用 AKShare） =================
+// ================= K线（原云函数） =================
 async function loadData(code) {
   code = normalizeCode(code || currentCode);
   currentCode = code;
   const market = detectMarket(code);
   const status = document.getElementById("status");
   const signalsDiv = document.getElementById("signals");
-  status.textContent = `正在加载 ${code}（AKShare 服务端）...`;
+  status.textContent = `正在加载 ${code}...`;
   signalsDiv.textContent = "加载中...";
 
   try {
@@ -198,7 +191,7 @@ async function loadData(code) {
     const data = await res.json();
 
     if (!data.ok || !data.klines || data.klines.length < 30) {
-      throw new Error(data.message || "K线数据不足，请确认服务端已用 AKShare 提供 /kline");
+      throw new Error(data.message || "K线数据不足");
     }
 
     const klines = data.klines.map((k) => ({
@@ -254,7 +247,7 @@ async function loadData(code) {
       ((((last.high - last.low) / prev.close) * 100).toFixed(2) + "%");
     const turnover = last.turnover || "--";
 
-    status.textContent = `${data.name || code}  现价:${last.close}  涨跌:${changePct}%  振幅:${amp}  换手:${turnover}  · AKShare`;
+    status.textContent = `${data.name || code}  现价:${last.close}  涨跌:${changePct}%  振幅:${amp}  换手:${turnover}`;
 
     const signals = generateSignals(klines, indicators);
     signalsDiv.textContent = signals.length
@@ -265,7 +258,7 @@ async function loadData(code) {
   } catch (err) {
     console.error(err);
     status.textContent = `加载失败：${err.message}`;
-    signalsDiv.textContent = "请确认服务端 /kline 已接入 AKShare，且允许跨域";
+    signalsDiv.textContent = "请检查网络或云函数 /kline 接口";
   }
 }
 
@@ -357,5 +350,228 @@ function calcKDJ(klines, n = 9) {
     jArr = [];
   let k = 50,
     d = 50;
-  for (let
-数据源： K线可以不走云函数（可以直接用 AKShare），
+  for (let i = 0; i < klines.length; i++) {
+    if (i < n - 1) continue;
+    const slice = klines.slice(i - n + 1, i + 1);
+    const high = Math.max(...slice.map((x) => x.high));
+    const low = Math.min(...slice.map((x) => x.low));
+    const rsv = high === low ? 50 : ((klines[i].close - low) / (high - low)) * 100;
+    k = (2 / 3) * k + (1 / 3) * rsv;
+    d = (2 / 3) * d + (1 / 3) * k;
+    const j = 3 * k - 2 * d;
+    kArr.push({ time: klines[i].time, value: +k.toFixed(2) });
+    dArr.push({ time: klines[i].time, value: +d.toFixed(2) });
+    jArr.push({ time: klines[i].time, value: +j.toFixed(2) });
+  }
+  return { k: kArr, d: dArr, j: jArr };
+}
+
+// ================= 估值 =================
+function switchValMarket(m, clear = true) {
+  valMarket = m;
+  document.querySelectorAll(".market-btn").forEach((b) => {
+    b.classList.toggle("active", b.dataset.market === m);
+  });
+  const input = document.getElementById("val-query");
+  if (input) {
+    input.placeholder =
+      m === "us" ? "美股代码或名称，如 AAPL" : "A股代码或名称，如 600519";
+    if (clear) input.value = "";
+  }
+  if (clear) {
+    document.getElementById("val-result").style.display = "none";
+    document.getElementById("val-paywall").style.display = "none";
+    document.getElementById("val-status").textContent = "";
+  }
+}
+
+function restoreValSession() {
+  try {
+    const raw = localStorage.getItem(SESSION_KEY);
+    valUser = raw ? JSON.parse(raw) : null;
+  } catch (e) {
+    valUser = null;
+  }
+}
+
+function renderValAccount() {
+  const el = document.getElementById("val-account");
+  const status = document.getElementById("member-status");
+  if (!valUser) {
+    if (el) el.textContent = "未登录";
+    if (status) status.textContent = "未登录";
+    return;
+  }
+  const level = valUser.level || "none";
+  const left = valUser.freeQueriesLeft ?? valUser.trialQueriesLeft ?? "-";
+  const phone = valUser.phone
+    ? valUser.phone.slice(0, 3) + "****" + valUser.phone.slice(7)
+    : "";
+  if (el) el.textContent = `已登录 ${phone} | 等级:${level} | 剩余:${left}`;
+  if (status) status.textContent = `会员: ${level}`;
+}
+
+function showLogin() {
+  document.getElementById("login-modal").style.display = "grid";
+}
+function hideLogin() {
+  document.getElementById("login-modal").style.display = "none";
+}
+
+async function sendValSms() {
+  const phone = document.getElementById("login-phone").value.trim();
+  const msg = document.getElementById("login-msg");
+  if (!/^1\d{10}$/.test(phone)) {
+    msg.textContent = "请输入正确的11位手机号";
+    return;
+  }
+  msg.textContent = "发送中…";
+  try {
+    const res = await fetch(API_BASE + "/sms/send", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ phone }),
+    });
+    const data = await res.json();
+    msg.textContent = data.message || (data.ok ? "验证码已发送" : "发送失败");
+  } catch (e) {
+    msg.textContent = "网络错误，请重试";
+  }
+}
+
+async function doValLogin() {
+  const phone = document.getElementById("login-phone").value.trim();
+  const code = document.getElementById("login-code").value.trim();
+  const msg = document.getElementById("login-msg");
+  if (!phone || !code) {
+    msg.textContent = "请填写手机号和验证码";
+    return;
+  }
+  msg.textContent = "登录中…";
+  try {
+    const res = await fetch(API_BASE + "/auth/login", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ phone, code }),
+    });
+    const data = await res.json();
+    if (data.ok && data.user) {
+      valUser = data.user;
+      localStorage.setItem(SESSION_KEY, JSON.stringify(valUser));
+      renderValAccount();
+      hideLogin();
+      msg.textContent = "";
+    } else {
+      msg.textContent = data.message || "登录失败，请检查验证码";
+    }
+  } catch (e) {
+    msg.textContent = "网络错误";
+  }
+}
+
+async function doValLookup() {
+  const q = document.getElementById("val-query").value.trim();
+  const status = document.getElementById("val-status");
+  const resultBox = document.getElementById("val-result");
+  const paywall = document.getElementById("val-paywall");
+
+  resultBox.style.display = "none";
+  paywall.style.display = "none";
+  status.textContent = "正在查询…";
+
+  if (!q) {
+    status.textContent = "请输入股票代码或名称";
+    return;
+  }
+
+  const headers = {};
+  if (valUser && valUser.token) {
+    headers["Authorization"] = "Bearer " + valUser.token;
+  }
+
+  try {
+    const lookupUrl = `${API_BASE}/lookup?code=${encodeURIComponent(q)}&market=${valMarket}&t=${Date.now()}`;
+    const res = await fetch(lookupUrl, { headers, cache: "no-store" });
+    const data = await res.json();
+
+    if (!data.found) {
+      status.textContent = data.message || `没有找到「${q}」`;
+      return;
+    }
+
+    const item = data.item;
+    const code = item["代码"] || item.code || q;
+
+    if (data.trialQueriesLeft != null && valUser) {
+      valUser.trialQueriesLeft = data.trialQueriesLeft;
+      localStorage.setItem(SESSION_KEY, JSON.stringify(valUser));
+      renderValAccount();
+    }
+
+    const revealUrl =
+      `${API_BASE}/reveal?code=${encodeURIComponent(code)}&market=${valMarket}` +
+      `&order=MEMBER&phone=${valUser ? valUser.phone : ""}` +
+      `&token=${valUser ? valUser.token : ""}&t=${Date.now()}`;
+    const rRes = await fetch(revealUrl, { headers, cache: "no-store" });
+    const rData = await rRes.json();
+
+    if (rData.ok && rData.item) {
+      status.textContent = "";
+      renderValResult(rData.item);
+      return;
+    }
+
+    status.textContent = "";
+    paywall.style.display = "block";
+    paywall.innerHTML = `
+      <div style="text-align:center;">
+        <p style="font-size:15px;margin-bottom:8px;">${item["名称"] || item.name || ""} <span style="color:#aaa">(${code})</span></p>
+        <p style="color:#ff9800;margin-bottom:10px;font-size:13px;">无会员权限或免费次数已用完</p>
+        <p style="font-size:12px;color:#aaa;line-height:1.6;">
+          开通会员后可查看完整估值。<br>
+          微信 <b>TrustFan2</b> · 推特 @ai18431588
+        </p>
+        <button type="button" class="gold" style="margin-top:12px;" onclick="window.open('https://fandy6158.github.io/stock-web-vango/','_blank')">
+          去开通会员
+        </button>
+      </div>
+    `;
+  } catch (err) {
+    console.error(err);
+    status.textContent = "查询失败：" + err.message;
+  }
+}
+
+function renderValResult(row) {
+  const box = document.getElementById("val-result");
+  box.style.display = "block";
+
+  const skip = { 代码: 1, 名称: 1, 行业: 1, code: 1, name: 1, industry: 1 };
+  let html = `
+    <div style="margin-bottom:8px;">
+      <span style="color:#f5c542;font-size:12px;">${row["代码"] || row.code || ""}</span>
+      <h3 style="margin:4px 0;font-size:18px;">${row["名称"] || row.name || "未知"}</h3>
+      <div style="font-size:12px;color:#888;">${row["行业"] || row.industry || ""}</div>
+    </div>
+    <div class="val-grid">
+  `;
+
+  Object.keys(row).forEach((key) => {
+    if (skip[key]) return;
+    const val = String(row[key] == null ? "" : row[key]).trim();
+    if (!val) return;
+    html += `
+      <div class="val-cell">
+        <div class="k">${key}</div>
+        <div class="v">${val}</div>
+      </div>
+    `;
+  });
+
+  html += `</div>
+    <p style="margin-top:12px;font-size:11px;color:#888;line-height:1.5;">
+      以上为量化估值结果，仅供参考。收盘价低于参考估价越多，安全性相对越高。
+    </p>
+  `;
+  box.innerHTML = html;
+}
