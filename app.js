@@ -1,7 +1,7 @@
 const API_BASE = "https://vango-member-hhjebqnncv.cn-hangzhou.fcapp.run";
 const DEFAULT_WATCHLIST = ["600519", "000001", "300750", "601318", "AAPL"];
 const SESSION_KEY = "vango-session";
-const PARAMS = { ma: [6, 12, 24], bollMid: 72, bollVar: 73, bollMult: 2, kdjN: 50 };
+const PARAMS = { ma: [5, 10, 30], bollMid: 72, bollVar: 72, bollMult: 2, kdjN: 50 };
 
 let chart, volumeChart, kdjChart;
 let candleSeries, maSeries = {};
@@ -13,6 +13,7 @@ let watchMeta = {};
 let valMarket = "cn";
 let valUser = null;
 let syncing = false;
+let syncTimer = null;
 
 window.onload = () => {
   document.getElementById("btnAdd").onclick = addStock;
@@ -67,6 +68,7 @@ function saveWatchlist() {
 
 function renderWatchlist() {
   const container = document.getElementById("watchlist");
+  if (!container) return;
   container.innerHTML = "";
   watchlist.forEach((code) => {
     const meta = watchMeta[code] || {};
@@ -119,7 +121,6 @@ function renderWatchlist() {
   });
 }
 
-/** 批量刷新自选名称+涨幅（轻量 K 线） */
 async function refreshWatchMeta() {
   const tasks = watchlist.map(async (code) => {
     try {
@@ -176,7 +177,8 @@ function switchStock(code) {
   currentCode = code;
   renderWatchlist();
   switchValMarket(detectMarket(code), false);
-  document.getElementById("val-query").value = code;
+  const vq = document.getElementById("val-query");
+  if (vq) vq.value = code;
   loadData(code);
   doValLookup();
 }
@@ -208,16 +210,35 @@ function initCharts() {
     background: { color: "#0f0f0f" },
     textColor: "#d1d4dc",
   };
+
+  // 按住左键左右拖；滚轮缩放
+  const interaction = {
+    handleScroll: {
+      mouseWheel: true,
+      pressedMouseMove: true,
+      horzTouchDrag: true,
+      vertTouchDrag: false,
+    },
+    handleScale: {
+      axisPressedMouseMove: { time: true, price: true },
+      mouseWheel: true,
+      pinch: true,
+    },
+  };
+
   const timeScaleCommon = {
     borderColor: "#333",
-    rightOffset: 8,
-    barSpacing: 6,
-    lockVisibleTimeRangeOnResize: true,
+    rightOffset: 12,
+    barSpacing: 8,
+    minBarSpacing: 2,
+    fixLeftEdge: false,
+    fixRightEdge: false,
   };
 
   chart = LightweightCharts.createChart(document.getElementById("main-chart"), {
     layout,
     grid: gridOff,
+    ...interaction,
     crosshair: { mode: LightweightCharts.CrosshairMode.Normal },
     rightPriceScale: { borderColor: "#333", visible: true },
     timeScale: { ...timeScaleCommon, timeVisible: true },
@@ -269,6 +290,7 @@ function initCharts() {
   volumeChart = LightweightCharts.createChart(document.getElementById("volume-chart"), {
     layout,
     grid: gridOff,
+    ...interaction,
     rightPriceScale: { borderColor: "#333", visible: true },
     timeScale: { ...timeScaleCommon, visible: false },
   });
@@ -280,6 +302,7 @@ function initCharts() {
   kdjChart = LightweightCharts.createChart(document.getElementById("kdj-chart"), {
     layout,
     grid: gridOff,
+    ...interaction,
     rightPriceScale: { borderColor: "#333", visible: true },
     timeScale: { ...timeScaleCommon, visible: false },
   });
@@ -287,21 +310,32 @@ function initCharts() {
   dSeries = kdjChart.addLineSeries({ color: "#2196f3", lineWidth: 1, priceLineVisible: false });
   jSeries = kdjChart.addLineSeries({ color: "#ef5350", lineWidth: 1, priceLineVisible: false });
 
-  function bindTimeSync(source, targets) {
-    source.timeScale().subscribeVisibleTimeRangeChange((range) => {
-      if (syncing || !range) return;
-      syncing = true;
-      targets.forEach((t) => {
-        try {
-          t.timeScale().setVisibleRange(range);
-        } catch (e) {}
-      });
-      syncing = false;
-    });
+  // 拖动过程中防抖同步，避免三图互相抢 range 导致拖不动
+  function scheduleSync(source) {
+    if (syncing) return;
+    clearTimeout(syncTimer);
+    syncTimer = setTimeout(() => {
+      try {
+        const range = source.timeScale().getVisibleRange();
+        if (!range) return;
+        syncing = true;
+        [chart, volumeChart, kdjChart].forEach((c) => {
+          if (c !== source) {
+            try {
+              c.timeScale().setVisibleRange(range);
+            } catch (e) {}
+          }
+        });
+      } catch (e) {
+      } finally {
+        syncing = false;
+      }
+    }, 50);
   }
-  bindTimeSync(chart, [volumeChart, kdjChart]);
-  bindTimeSync(volumeChart, [chart, kdjChart]);
-  bindTimeSync(kdjChart, [chart, volumeChart]);
+
+  chart.timeScale().subscribeVisibleTimeRangeChange(() => scheduleSync(chart));
+  volumeChart.timeScale().subscribeVisibleTimeRangeChange(() => scheduleSync(volumeChart));
+  kdjChart.timeScale().subscribeVisibleTimeRangeChange(() => scheduleSync(kdjChart));
 
   const resize = () => {
     const m = document.getElementById("main-chart");
@@ -375,7 +409,6 @@ async function loadData(code) {
     const last = klines[klines.length - 1];
     const prev = klines[klines.length - 2];
 
-    // 更新自选缓存
     let chg = last.changePercent;
     if (!chg && prev) {
       chg = (((last.close - prev.close) / prev.close) * 100).toFixed(2);
@@ -475,15 +508,14 @@ function calcMA(klines, period) {
 }
 
 /**
- * 通达信逻辑:
  * MID:=MA(C,72);
  * VAR1:=POW((C-MID),2);
- * VAR2:=MA(VAR1,73);
+ * VAR2:=MA(VAR1,72);
  * VAR3:=SQRT(VAR2);
  * UPPER:=MID+2*VAR3;
  * LOWER:=MID-2*VAR3;
  */
-function calcBOLLTongDaXin(klines, midPeriod = 72, varPeriod = 73, mult = 2) {
+function calcBOLLTongDaXin(klines, midPeriod = 72, varPeriod = 72, mult = 2) {
   const n = klines.length;
   const closes = klines.map((k) => k.close);
   const midArr = new Array(n).fill(null);
@@ -503,7 +535,6 @@ function calcBOLLTongDaXin(klines, midPeriod = 72, varPeriod = 73, mult = 2) {
 
   for (let i = 0; i < n; i++) {
     if (i < midPeriod - 1 + varPeriod - 1) continue;
-    // VAR2 = MA(VAR1, 73)：需要连续 73 个有效 VAR1
     let ok = true;
     let sumV = 0;
     for (let j = 0; j < varPeriod; j++) {
@@ -553,6 +584,7 @@ function switchValMarket(m, clear = true) {
     b.classList.toggle("active", b.dataset.market === m);
   });
   const input = document.getElementById("val-query");
+  if (!input) return;
   input.placeholder = m === "us" ? "美股如 AAPL" : "A股如 600519";
   if (clear) {
     input.value = "";
@@ -572,8 +604,8 @@ function renderValAccount() {
   const el = document.getElementById("val-account");
   const st = document.getElementById("member-status");
   if (!valUser) {
-    el.textContent = "未登录";
-    st.textContent = "未登录";
+    if (el) el.textContent = "未登录";
+    if (st) st.textContent = "未登录";
     return;
   }
   const level = valUser.level || "none";
@@ -581,8 +613,8 @@ function renderValAccount() {
   const phone = valUser.phone
     ? valUser.phone.slice(0, 3) + "****" + valUser.phone.slice(7)
     : "";
-  el.textContent = "已登录 " + phone + " | " + level + " | 剩余:" + left;
-  st.textContent = "会员:" + level;
+  if (el) el.textContent = "已登录 " + phone + " | " + level + " | 剩余:" + left;
+  if (st) st.textContent = "会员:" + level;
 }
 function showLogin() {
   document.getElementById("login-modal").style.display = "grid";
