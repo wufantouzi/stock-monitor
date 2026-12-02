@@ -1,7 +1,7 @@
 const API_BASE = "https://vango-member-hhjebqnncv.cn-hangzhou.fcapp.run";
 const DEFAULT_CODE = "600600";
 const DEFAULT_US_CODE = "AAPL";
-const DEFAULT_WATCHLIST = [DEFAULT_CODE, DEFAULT_US_CODE];
+const DEFAULT_WATCHLIST = [DEFAULT_CODE, DEFAULT_US_CODE];  // 默认两只
 const MAX_WATCH = 5;
 const SESSION_KEY = "vango-session";
 const PARAMS = { ma: [5, 10, 30], bollMid: 72, bollVar: 72, bollMult: 2, kdjN: 50 };
@@ -9,10 +9,10 @@ const PARAMS = { ma: [5, 10, 30], bollMid: 72, bollVar: 72, bollMult: 2, kdjN: 5
 let chart, volumeChart, kdjChart;
 let candleSeries, maSeries = {};
 let bollMid, bollUp, bollLow, volumeSeries, kSeries, dSeries, jSeries;
-let currentCode = DEFAULT_US_CODE;   // 默认打开 AAPL
+let currentCode = DEFAULT_US_CODE;   // 默认显示 AAPL
 let watchlist = [];
 let watchMeta = {};
-let valMarket = "us";               // 默认美股
+let valMarket = "us";
 let valUser = null;
 let syncing = false;
 
@@ -72,7 +72,7 @@ function isMember() {
 }
 function canAddWatch() {
   if (!isLoggedIn()) return { ok: false, msg: "请先登录后再添加自选" };
-  if (!isMember()) return { ok: false, msg: "仅会员可添加自选（非会员仅默认1只）" };
+  if (!isMember()) return { ok: false, msg: "仅会员可添加自选（非会员仅默认2只）" };
   if (watchlist.length >= MAX_WATCH)
     return { ok: false, msg: "自选最多" + MAX_WATCH + "只，请先删除" };
   return { ok: true };
@@ -107,19 +107,23 @@ function loadWatchlist() {
   } catch (e) {
     watchlist = [...DEFAULT_WATCHLIST];
   }
+
+  // 非会员也保留默认的两只
   if (!isMember()) {
-    // 非会员只保留默认1只，这里默认 AAPL
-    watchlist = [DEFAULT_US_CODE];
-    currentCode = DEFAULT_US_CODE;
+    watchlist = [...DEFAULT_WATCHLIST];
+    if (!watchlist.includes(currentCode)) {
+      currentCode = DEFAULT_US_CODE;
+    }
     saveWatchlist();
     return;
   }
+
   if (watchlist.length > MAX_WATCH) {
     watchlist = watchlist.slice(0, MAX_WATCH);
     saveWatchlist();
   }
   if (!watchlist.length) {
-    watchlist = [DEFAULT_US_CODE];
+    watchlist = [...DEFAULT_WATCHLIST];
     saveWatchlist();
   }
   if (!watchlist.includes(currentCode)) currentCode = watchlist[0];
@@ -718,7 +722,7 @@ function renderValAccount() {
   const btnOut = document.getElementById("btnLogout");
   const btnOutVal = document.getElementById("btnLogoutVal");
   if (!isLoggedIn()) {
-    if (el) el.textContent = "未登录（仅默认1只）";
+    if (el) el.textContent = "未登录（仅默认2只）";
     if (st) st.textContent = "未登录";
     if (btnOut) btnOut.style.display = "none";
     if (btnOutVal) btnOutVal.style.display = "none";
@@ -740,7 +744,7 @@ function renderValAccount() {
 function logout() {
   valUser = null;
   localStorage.removeItem(SESSION_KEY);
-  watchlist = [DEFAULT_US_CODE];
+  watchlist = [...DEFAULT_WATCHLIST];     // 退出后恢复默认两只
   currentCode = DEFAULT_US_CODE;
   saveWatchlist();
   renderValAccount();
