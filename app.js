@@ -4,9 +4,6 @@ const DEFAULT_WATCHLIST = [DEFAULT_CODE];
 const MAX_WATCH = 5;
 const SESSION_KEY = "vango-session";
 const PARAMS = { ma: [5, 10, 30], bollMid: 72, bollVar: 72, bollMult: 2, kdjN: 50 };
-/** 三图统一右侧留白（柱数），避免标签压线且上下对齐 */
-const RIGHT_OFFSET = 30;
-
 
 let chart, volumeChart, kdjChart;
 let candleSeries, maSeries = {};
@@ -45,10 +42,18 @@ window.onload = () => {
 
   restoreValSession();
   loadWatchlist();
-  initCharts();
   renderWatchlist();
   renderValAccount();
   document.getElementById("val-query").value = currentCode;
+
+  try {
+    initCharts();
+  } catch (e) {
+    console.error("图表初始化失败", e);
+    document.getElementById("status").textContent =
+      "图表库加载失败，请刷新或检查网络/本地JS";
+  }
+
   loadData(currentCode);
   refreshWatchMeta();
   if (window.matchMedia("(max-width: 960px)").matches) switchMobileTab("chart");
@@ -294,11 +299,13 @@ function resizeCharts() {
 }
 
 function initCharts() {
+  if (typeof LightweightCharts === "undefined") {
+    throw new Error("LightweightCharts 未加载");
+  }
+
   const gridOff = { vertLines: { visible: false }, horzLines: { visible: false } };
   const layout = { background: { color: "#0f0f0f" }, textColor: "#d1d4dc" };
-
-  // 主图可拖可缩放
-  const mainInteraction = {
+  const interaction = {
     handleScroll: {
       mouseWheel: true,
       pressedMouseMove: true,
@@ -311,15 +318,9 @@ function initCharts() {
       pinch: true,
     },
   };
-  // 量能/KDJ：禁止单独拖动，只跟随主图（保证对齐）
-  const followOnly = {
-    handleScroll: false,
-    handleScale: false,
-  };
-
   const timeScaleCommon = {
     borderColor: "#333",
-    rightOffset: RIGHT_OFFSET,
+    rightOffset: 28,
     barSpacing: 7,
     minBarSpacing: 2,
     fixLeftEdge: false,
@@ -334,7 +335,7 @@ function initCharts() {
   chart = LightweightCharts.createChart(document.getElementById("main-chart"), {
     layout,
     grid: gridOff,
-    ...mainInteraction,
+    ...interaction,
     crosshair: { mode: LightweightCharts.CrosshairMode.Normal },
     rightPriceScale: priceScaleCommon,
     timeScale: { ...timeScaleCommon, timeVisible: true },
@@ -389,7 +390,7 @@ function initCharts() {
   volumeChart = LightweightCharts.createChart(document.getElementById("volume-chart"), {
     layout,
     grid: gridOff,
-    ...followOnly,
+    ...interaction,
     rightPriceScale: { ...priceScaleCommon, scaleMargins: { top: 0.1, bottom: 0 } },
     timeScale: { ...timeScaleCommon, visible: false },
   });
@@ -402,7 +403,7 @@ function initCharts() {
   kdjChart = LightweightCharts.createChart(document.getElementById("kdj-chart"), {
     layout,
     grid: gridOff,
-    ...followOnly,
+    ...interaction,
     rightPriceScale: priceScaleCommon,
     timeScale: { ...timeScaleCommon, visible: false },
   });
@@ -428,30 +429,29 @@ function initCharts() {
     lastValueVisible: true,
   });
 
-  // 主图时间变化 → 量/KDJ 立刻对齐到同一窗口
-  function followMain() {
+  // 拖动任意图：三图一起动（逻辑范围，更稳）
+  function syncFrom(source) {
     if (syncing) return;
-    const range = chart.timeScale().getVisibleRange();
-    if (!range || range.from == null || range.to == null) return;
+    const logicalRange = source.timeScale().getVisibleLogicalRange();
+    if (!logicalRange) return;
     syncing = true;
     try {
-      volumeChart.timeScale().applyOptions({ rightOffset: RIGHT_OFFSET });
-      kdjChart.timeScale().applyOptions({ rightOffset: RIGHT_OFFSET });
-      volumeChart.timeScale().setVisibleRange(range);
-      kdjChart.timeScale().setVisibleRange(range);
+      if (source !== chart) chart.timeScale().setVisibleLogicalRange(logicalRange);
+      if (source !== volumeChart)
+        volumeChart.timeScale().setVisibleLogicalRange(logicalRange);
+      if (source !== kdjChart) kdjChart.timeScale().setVisibleLogicalRange(logicalRange);
     } catch (e) {
+      // ignore
     } finally {
-      requestAnimationFrame(() => {
+      setTimeout(() => {
         syncing = false;
-      });
+      }, 0);
     }
   }
 
-  chart.timeScale().subscribeVisibleTimeRangeChange(followMain);
-  // 逻辑范围变化时也跟一次（拖动过程更跟手）
-  chart.timeScale().subscribeVisibleLogicalRangeChange(() => {
-    followMain();
-  });
+  chart.timeScale().subscribeVisibleLogicalRangeChange(() => syncFrom(chart));
+  volumeChart.timeScale().subscribeVisibleLogicalRangeChange(() => syncFrom(volumeChart));
+  kdjChart.timeScale().subscribeVisibleLogicalRangeChange(() => syncFrom(kdjChart));
 
   window.addEventListener("resize", resizeCharts);
   setTimeout(resizeCharts, 50);
@@ -460,18 +460,21 @@ function initCharts() {
 
 function alignAllTimeScales() {
   try {
-    chart.timeScale().applyOptions({ rightOffset: RIGHT_OFFSET });
-    volumeChart.timeScale().applyOptions({ rightOffset: RIGHT_OFFSET });
-    kdjChart.timeScale().applyOptions({ rightOffset: RIGHT_OFFSET });
+    if (!chart || !volumeChart || !kdjChart) return;
     chart.timeScale().fitContent();
-    const tr = chart.timeScale().getVisibleRange();
-    if (!tr) return;
+    chart.timeScale().applyOptions({ rightOffset: 28 });
+    volumeChart.timeScale().applyOptions({ rightOffset: 28 });
+    kdjChart.timeScale().applyOptions({ rightOffset: 28 });
+
+    const lr = chart.timeScale().getVisibleLogicalRange();
+    if (!lr) return;
+
     syncing = true;
-    volumeChart.timeScale().setVisibleRange(tr);
-    kdjChart.timeScale().setVisibleRange(tr);
-    requestAnimationFrame(() => {
+    volumeChart.timeScale().setVisibleLogicalRange(lr);
+    kdjChart.timeScale().setVisibleLogicalRange(lr);
+    setTimeout(() => {
       syncing = false;
-    });
+    }, 0);
   } catch (e) {
     syncing = false;
   }
@@ -489,6 +492,12 @@ async function loadData(code) {
   const signalsDiv = document.getElementById("signals");
   status.textContent = "正在加载 " + code + " ...";
   signalsDiv.textContent = "加载中...";
+
+  if (!candleSeries) {
+    status.textContent = "图表未就绪，请刷新页面";
+    return;
+  }
+
   try {
     const url =
       API_BASE +
@@ -550,7 +559,8 @@ async function loadData(code) {
       "  现价:" +
       last.close +
       "  涨跌:" +
-      (chg || (((last.close - prev.close) / prev.close) * 100).toFixed(2)) +
+      (chg ||
+        (((last.close - prev.close) / prev.close) * 100).toFixed(2)) +
       "%";
     const signals = generateSignals(klines, ind);
     signalsDiv.textContent = signals.length
