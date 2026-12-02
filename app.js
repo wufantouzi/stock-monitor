@@ -1,6 +1,6 @@
 // ================= 配置 =================
-const API_BASE = "https://vango-member-hhjebqnncv.cn-hangzhou.fcapp.run";
-const DEFAULT_WATCHLIST = ['600519', '000001', '300750', '601318', '002594'];
+const API_BASE = "https://vango-member-hhjebqnncv.cn-hangzhou.fcapp.run"; // 估值/会员仍用原接口
+const DEFAULT_WATCHLIST = ['600519', '000001', '300750', '601318', 'AAPL'];
 const SESSION_KEY = "vango-session";
 
 // 指标参数
@@ -33,6 +33,20 @@ window.onload = () => {
   restoreValSession();
   renderValAccount();
 };
+
+// ================= 工具：判断市场 =================
+function detectMarket(code) {
+  const c = String(code).trim().toUpperCase();
+  if (/^\d{6}$/.test(c)) return "cn";
+  return "us";
+}
+
+// A股 secid（东方财富，与 AKShare 常用源一致）
+function toEastMoneySecid(code) {
+  const c = String(code).padStart(6, "0");
+  if (c.startsWith("6") || c.startsWith("9")) return "1." + c; // 沪市
+  return "0." + c; // 深市 / 创业板 / 北交所等
+}
 
 // ================= 自选股 =================
 function loadWatchlist() {
@@ -136,34 +150,78 @@ function initCharts() {
   });
 }
 
+// ================= K线数据：东方财富（AKShare 常用源） =================
+async function fetchKlineFromEastMoney(code) {
+  const market = detectMarket(code);
+  let url, name = code;
+
+  if (market === "cn") {
+    const secid = toEastMoneySecid(code);
+    // 日K、前复权、最近约180根，字段与 AKShare stock_zh_a_hist 同源
+    url = `https://push2his.eastmoney.com/api/qt/stock/kline/get?secid=${secid}` +
+          `&fields1=f1,f2,f3,f4,f5,f6&fields2=f51,f52,f53,f54,f55,f56,f57,f58,f59,f60,f61` +
+          `&klt=101&fqt=1&end=20500101&lmt=180&_=${Date.now()}`;
+  } else {
+    // 美股：东财美股日K（与 AKShare 部分美股接口同源思路）
+    // 先查 secid
+    const searchUrl = `https://searchapi.eastmoney.com/api/suggest/get?input=${encodeURIComponent(code)}&type=14&token=D43BF458C3D2546EA1B991173DA13823&count=5`;
+    const sRes = await fetch(searchUrl);
+    const sData = await sRes.json();
+    const list = sData?.QuotationCodeTable?.Data || [];
+    const hit = list.find(x => (x.Code || "").toUpperCase() === code.toUpperCase()) || list[0];
+    if (!hit) throw new Error("未找到该美股代码");
+    const secid = hit.QuoteID || hit.Code;
+    name = hit.Name || code;
+    url = `https://push2his.eastmoney.com/api/qt/stock/kline/get?secid=${secid}` +
+          `&fields1=f1,f2,f3,f4,f5,f6&fields2=f51,f52,f53,f54,f55,f56,f57,f58,f59,f60,f61` +
+          `&klt=101&fqt=1&end=20500101&lmt=180&_=${Date.now()}`;
+  }
+
+  const res = await fetch(url);
+  if (!res.ok) throw new Error(`行情请求失败 ${res.status}`);
+  const data = await res.json();
+
+  if (!data?.data?.klines || data.data.klines.length < 30) {
+    throw new Error(data?.message || "K线数据不足（可能代码错误或接口限流）");
+  }
+
+  // 东财返回: "日期,开,收,高,低,成交量,成交额,振幅,涨跌幅,涨跌额,换手率"
+  const klines = data.data.klines.map(line => {
+    const p = line.split(",");
+    return {
+      time: p[0],
+      open: +p[1],
+      close: +p[2],
+      high: +p[3],
+      low: +p[4],
+      volume: +p[5] || 0,
+      amplitude: p[7] ? p[7] + "%" : "",
+      changePercent: p[8] || "",
+      turnover: p[10] ? p[10] + "%" : ""
+    };
+  });
+
+  return {
+    name: data.data.name || name,
+    code: data.data.code || code,
+    klines
+  };
+}
+
 // ================= 加载K线数据 =================
 async function loadData(code) {
+  code = code || currentCode;
+  currentCode = code;
   const status = document.getElementById('status');
   const signalsDiv = document.getElementById('signals');
-  status.textContent = `正在加载 ${code}...`;
+  status.textContent = `正在加载 ${code}（东财/AKShare源）...`;
   signalsDiv.textContent = '加载中...';
 
   try {
-    const url = `${API_BASE}/kline?code=${code}&market=cn&period=day&limit=180&t=${Date.now()}`;
-    const res = await fetch(url);
-    if (!res.ok) throw new Error(`请求失败 ${res.status}`);
-    const data = await res.json();
+    const data = await fetchKlineFromEastMoney(code);
+    const klines = data.klines;
 
-    if (!data.ok || !data.klines || data.klines.length < 30) {
-      throw new Error(data.message || 'K线数据不足');
-    }
-
-    const klines = data.klines.map(k => ({
-      time: k.date,
-      open: +k.open,
-      high: +k.high,
-      low: +k.low,
-      close: +k.close,
-      volume: +k.volume || 0,
-      amplitude: k.amplitude || '',
-      changePercent: k.changePercent || '',
-      turnover: k.turnover || ''
-    }));
+    if (klines.length < 30) throw new Error("K线数据不足");
 
     const indicators = calculateIndicators(klines);
     const last = klines[klines.length - 1];
@@ -205,7 +263,7 @@ async function loadData(code) {
   } catch (err) {
     console.error(err);
     status.textContent = `加载失败：${err.message}`;
-    signalsDiv.textContent = '请检查网络或云函数';
+    signalsDiv.textContent = '请检查代码或网络（东财接口可能跨域/限流）';
   }
 }
 
@@ -309,7 +367,7 @@ function calcKDJ(klines, n = 9) {
   return { k: kArr, d: dArr, j: jArr };
 }
 
-// ================= 估值 + 会员功能 =================
+// ================= 估值 + 会员功能（WuFan估价数据查询） =================
 function toggleValuation() {
   const p = document.getElementById("valuation-panel");
   p.style.display = p.style.display === "none" || !p.style.display ? "block" : "none";
@@ -440,7 +498,6 @@ async function doValLookup() {
   }
 
   try {
-    // 1. lookup
     const lookupUrl = `${API_BASE}/lookup?code=${encodeURIComponent(q)}&market=${valMarket}&t=${Date.now()}`;
     const res = await fetch(lookupUrl, { headers, cache: "no-store" });
     const data = await res.json();
@@ -453,14 +510,12 @@ async function doValLookup() {
     const item = data.item;
     const code = item["代码"] || item.code || q;
 
-    // 更新剩余次数（如果后端返回）
     if (data.trialQueriesLeft != null && valUser) {
       valUser.trialQueriesLeft = data.trialQueriesLeft;
       localStorage.setItem(SESSION_KEY, JSON.stringify(valUser));
       renderValAccount();
     }
 
-    // 2. 尝试 reveal
     const revealUrl = `${API_BASE}/reveal?code=${encodeURIComponent(code)}&market=${valMarket}&order=MEMBER&phone=${valUser ? valUser.phone : ""}&token=${valUser ? valUser.token : ""}&t=${Date.now()}`;
     const rRes = await fetch(revealUrl, { headers, cache: "no-store" });
     const rData = await rRes.json();
@@ -471,7 +526,6 @@ async function doValLookup() {
       return;
     }
 
-    // 需要付费 / 无权限
     status.textContent = "";
     paywall.style.display = "block";
     paywall.innerHTML = `
@@ -519,7 +573,6 @@ function renderValResult(row) {
       </div>
     `;
   });
-  
 
   html += `</div>
     <p style="margin-top:14px;font-size:12px;color:#888;line-height:1.6;">
