@@ -62,15 +62,18 @@
     }
     .main { display: flex; flex: 1; min-height: 0; overflow: hidden; }
 
-    .panel-val {
+    /* 左、右同宽 */
+    .panel-val, .panel-watch {
       width: 320px;
-      min-width: 260px;
+      min-width: 280px;
       background: #161616;
-      border-right: 1px solid #333;
       display: flex;
       flex-direction: column;
       overflow: hidden;
     }
+    .panel-val { border-right: 1px solid #333; }
+    .panel-watch { border-left: 1px solid #333; }
+
     .panel-title {
       padding: 12px 14px;
       font-size: 14px;
@@ -114,18 +117,51 @@
     #volume-chart { flex: 1 1 0; min-height: 80px; width: 100%; border-top: 1px solid #333; }
     #kdj-chart { flex: 1 1 0; min-height: 80px; width: 100%; border-top: 1px solid #333; }
 
-    .panel-watch {
-      width: 150px; min-width: 130px; background: #161616;
-      border-left: 1px solid #333; display: flex; flex-direction: column; overflow: hidden;
+    /* 自选：表头 + 三列 */
+    .watch-head {
+      display: grid;
+      grid-template-columns: 72px 1fr 64px 28px;
+      gap: 4px;
+      padding: 8px 10px;
+      font-size: 12px;
+      color: #888;
+      border-bottom: 1px solid #333;
+      flex-shrink: 0;
     }
     .watchlist { flex: 1; overflow-y: auto; }
     .watch-item {
-      padding: 10px 12px; cursor: pointer; border-bottom: 1px solid #222;
-      display: flex; justify-content: space-between; align-items: center; font-size: 13px;
+      display: grid;
+      grid-template-columns: 72px 1fr 64px 28px;
+      gap: 4px;
+      align-items: center;
+      padding: 10px 10px;
+      cursor: pointer;
+      border-bottom: 1px solid #222;
+      font-size: 13px;
     }
     .watch-item:hover { background: #252525; }
-    .watch-item.active { background: #1e3a5f; color: #64b5f6; }
-    .watch-item .remove { color: #f44336; opacity: 0.6; }
+    .watch-item.active { background: #1e3a5f; }
+    .watch-item .code { color: #e0e0e0; font-variant-numeric: tabular-nums; }
+    .watch-item .name {
+      color: #aaa;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .watch-item .chg {
+      text-align: right;
+      font-variant-numeric: tabular-nums;
+      font-size: 12px;
+    }
+    .watch-item .chg.up { color: #ef5350; }
+    .watch-item .chg.down { color: #26a69a; }
+    .watch-item .chg.flat { color: #888; }
+    .watch-item .remove {
+      color: #f44336;
+      opacity: 0.55;
+      text-align: center;
+      font-size: 14px;
+    }
     .watch-item .remove:hover { opacity: 1; }
 
     #login-modal {
@@ -141,7 +177,7 @@
     .login-row { display: flex; gap: 8px; }
     #login-msg { font-size: 12px; color: #aaa; min-height: 18px; }
 
-    @media (max-width: 900px) {
+    @media (max-width: 960px) {
       .main { flex-direction: column; overflow-y: auto; }
       .panel-val, .panel-watch { width: 100%; max-height: 36vh; border: none; }
       .panel-chart { min-height: 420px; }
@@ -193,6 +229,12 @@
 
     <div class="panel-watch">
       <div class="panel-title">自选股</div>
+      <div class="watch-head">
+        <span>代码</span>
+        <span>名称</span>
+        <span style="text-align:right;">涨幅</span>
+        <span></span>
+      </div>
       <div class="watchlist" id="watchlist"></div>
     </div>
   </div>
