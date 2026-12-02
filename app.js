@@ -152,6 +152,7 @@
       .mobile-tabs { display: flex; }
     }
   </style>
+    
 </head>
 <body>
   <div class="header">
