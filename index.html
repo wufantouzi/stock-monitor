@@ -189,7 +189,7 @@
     .watch-item .remove { color: #f44336; font-size: 12px; opacity: 0.6; }
     .watch-item .remove:hover { opacity: 1; }
 
-    /* 登录弹窗（仅登录用） */
+    /* 登录弹窗（仅登录） */
     #login-modal {
       display: none;
       position: fixed;
@@ -232,43 +232,43 @@
     <button onclick="loadData()">刷新K线</button>
     <button onclick="showLogin()">登录</button>
     <span id="member-status">未登录</span>
-    <span id="status">准备就绪 · 数据源 AKShare（经服务端）</span>
+    <span id="status">准备就绪</span>
   </div>
 
   <div id="signals">暂无信号</div>
 
   <div class="main">
-    <!-- 左：估价数值查询（内嵌，不弹窗） -->
+    <!-- 左：估价（内嵌） -->
     <div class="panel-val">
       <div class="panel-title">估价数值查询</div>
       <div class="panel-val-body">
         <div class="market-switch">
-          <button class="market-btn active" data-market="cn" onclick="switchValMarket('cn')">A股</button>
-          <button class="market-btn" data-market="us" onclick="switchValMarket('us')">美股</button>
+          <button type="button" class="market-btn active" data-market="cn" onclick="switchValMarket('cn')">A股</button>
+          <button type="button" class="market-btn" data-market="us" onclick="switchValMarket('us')">美股</button>
         </div>
         <div class="search-row">
           <input id="val-query" type="text" placeholder="代码或名称，如 600519" />
-          <button class="gold" onclick="doValLookup()">查询估值</button>
+          <button type="button" class="gold" onclick="doValLookup()">查询估值</button>
         </div>
         <p id="val-status"></p>
         <div id="val-result"></div>
         <div id="val-paywall"></div>
         <div class="account-bar">
-          <button onclick="showLogin()">登录 / 查看会员</button>
+          <button type="button" onclick="showLogin()">登录 / 查看会员</button>
           <span id="val-account">未登录</span>
           <p class="val-tip">会员可查看完整估值。开通可联系微信 TrustFan2 / 推特 @ai18431588</p>
         </div>
       </div>
     </div>
 
-    <!-- 中：图形走势 -->
+    <!-- 中：K线 -->
     <div class="panel-chart">
       <div id="main-chart"></div>
       <div id="volume-chart"></div>
       <div id="kdj-chart"></div>
     </div>
 
-    <!-- 右：自选股 -->
+    <!-- 右：自选 -->
     <div class="panel-watch">
       <div class="panel-title">自选股</div>
       <div class="watchlist" id="watchlist"></div>
@@ -282,11 +282,11 @@
       <input id="login-phone" type="tel" maxlength="11" placeholder="11位手机号" />
       <div class="login-row">
         <input id="login-code" type="text" maxlength="6" placeholder="6位验证码" />
-        <button onclick="sendValSms()">发送</button>
+        <button type="button" onclick="sendValSms()">发送</button>
       </div>
       <p id="login-msg"></p>
-      <button class="gold" style="width:100%;margin-top:8px;" onclick="doValLogin()">登录</button>
-      <button style="width:100%;margin-top:8px;background:#444;" onclick="hideLogin()">取消</button>
+      <button type="button" class="gold" style="width:100%;margin-top:8px;" onclick="doValLogin()">登录</button>
+      <button type="button" style="width:100%;margin-top:8px;background:#444;" onclick="hideLogin()">取消</button>
     </div>
   </div>
 
