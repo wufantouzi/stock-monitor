@@ -1,7 +1,7 @@
 const API_BASE = "https://vango-member-hhjebqnncv.cn-hangzhou.fcapp.run";
 const DEFAULT_WATCHLIST = ["600519", "000001", "300750", "601318", "AAPL"];
 const SESSION_KEY = "vango-session";
-const PARAMS = { ma: [5, 10, 30], bollPeriod: 72, bollStd: 2, kdjN: 50 };
+const PARAMS = { ma: [5, 10, 30], bollPeriod: 72, bollStd: 2.68, kdjN: 50 };
 
 let chart, volumeChart, kdjChart;
 let candleSeries, maSeries = {};
@@ -10,6 +10,7 @@ let currentCode = "600519";
 let watchlist = [];
 let valMarket = "cn";
 let valUser = null;
+let syncing = false;
 
 window.onload = () => {
   document.getElementById("btnAdd").onclick = addStock;
@@ -226,23 +227,22 @@ function initCharts() {
     priceLineVisible: false,
   });
 
-  // 三图时间双向同步
-  let syncing = false;
-  function bindSync(source, targets) {
-    source.timeScale().subscribeVisibleLogicalRangeChange((range) => {
+  // 按「日期时间」双向同步（解决 KDJ 点数少导致对不齐）
+  function bindTimeSync(source, targets) {
+    source.timeScale().subscribeVisibleTimeRangeChange((range) => {
       if (syncing || !range) return;
       syncing = true;
       targets.forEach((t) => {
         try {
-          t.timeScale().setVisibleLogicalRange(range);
+          t.timeScale().setVisibleRange(range);
         } catch (e) {}
       });
       syncing = false;
     });
   }
-  bindSync(chart, [volumeChart, kdjChart]);
-  bindSync(volumeChart, [chart, kdjChart]);
-  bindSync(kdjChart, [chart, volumeChart]);
+  bindTimeSync(chart, [volumeChart, kdjChart]);
+  bindTimeSync(volumeChart, [chart, kdjChart]);
+  bindTimeSync(kdjChart, [chart, volumeChart]);
 
   const resize = () => {
     const m = document.getElementById("main-chart");
@@ -257,6 +257,21 @@ function initCharts() {
   window.addEventListener("resize", resize);
   setTimeout(resize, 50);
   setTimeout(resize, 300);
+}
+
+/** 三图强制对齐到同一时间窗口 */
+function alignAllTimeScales() {
+  try {
+    chart.timeScale().fitContent();
+    const tr = chart.timeScale().getVisibleRange();
+    if (!tr) return;
+    syncing = true;
+    volumeChart.timeScale().setVisibleRange(tr);
+    kdjChart.timeScale().setVisibleRange(tr);
+    syncing = false;
+  } catch (e) {
+    syncing = false;
+  }
 }
 
 async function loadData(code) {
@@ -324,6 +339,7 @@ async function loadData(code) {
         color: k.close >= k.open ? "rgba(239,83,80,0.6)" : "rgba(38,166,154,0.6)",
       }))
     );
+    // KDJ 与 K 线同一套日期（前段无值的日期不画线，但时间轴一致）
     kSeries.setData(ind.kdj.k);
     dSeries.setData(ind.kdj.d);
     jSeries.setData(ind.kdj.j);
@@ -338,12 +354,11 @@ async function loadData(code) {
       ? "【信号】" + signals.join(" | ")
       : "暂无明显信号";
 
-    chart.timeScale().fitContent();
-    const range = chart.timeScale().getVisibleLogicalRange();
-    if (range) {
-      volumeChart.timeScale().setVisibleLogicalRange(range);
-      kdjChart.timeScale().setVisibleLogicalRange(range);
-    }
+    // 主图 fit 后，量能 + KDJ 跟同一时间范围
+    requestAnimationFrame(() => {
+      alignAllTimeScales();
+      requestAnimationFrame(alignAllTimeScales);
+    });
 
     const m = document.getElementById("main-chart");
     if (m && chart) chart.applyOptions({ width: m.clientWidth, height: m.clientHeight });
@@ -387,6 +402,7 @@ function calculateIndicators(klines) {
     kdj: calcKDJ(klines, PARAMS.kdjN),
   };
 }
+
 function calcMA(klines, period) {
   const result = [];
   for (let i = period - 1; i < klines.length; i++) {
@@ -396,6 +412,7 @@ function calcMA(klines, period) {
   }
   return result;
 }
+
 function calcBOLL(klines, period, stdDev) {
   const mid = [],
     up = [],
@@ -411,13 +428,23 @@ function calcBOLL(klines, period, stdDev) {
   }
   return { mid, up, low };
 }
+
+/** KDJ：每个交易日都输出点，前 N-1 日用 null，保证与 K 线日期一一对应 */
 function calcKDJ(klines, n) {
   const kArr = [],
     dArr = [],
     jArr = [];
   let k = 50,
     d = 50;
-  for (let i = n - 1; i < klines.length; i++) {
+  for (let i = 0; i < klines.length; i++) {
+    const t = klines[i].time;
+    if (i < n - 1) {
+      // 占位：同一天没有有效值，时间轴仍对齐
+      kArr.push({ time: t, value: undefined });
+      dArr.push({ time: t, value: undefined });
+      jArr.push({ time: t, value: undefined });
+      continue;
+    }
     const slice = klines.slice(i - n + 1, i + 1);
     const high = Math.max(...slice.map((x) => x.high));
     const low = Math.min(...slice.map((x) => x.low));
@@ -425,11 +452,17 @@ function calcKDJ(klines, n) {
     k = (2 / 3) * k + (1 / 3) * rsv;
     d = (2 / 3) * d + (1 / 3) * k;
     const j = 3 * k - 2 * d;
-    kArr.push({ time: klines[i].time, value: +k.toFixed(2) });
-    dArr.push({ time: klines[i].time, value: +d.toFixed(2) });
-    jArr.push({ time: klines[i].time, value: +j.toFixed(2) });
+    kArr.push({ time: t, value: +k.toFixed(2) });
+    dArr.push({ time: t, value: +d.toFixed(2) });
+    jArr.push({ time: t, value: +j.toFixed(2) });
   }
-  return { k: kArr, d: dArr, j: jArr };
+  // Lightweight Charts 不接受 undefined，过滤掉无效点，但起止时间与 K 线一致
+  // 实际 setData 用有效点；时间轴用 setVisibleRange 按日期对齐
+  return {
+    k: kArr.filter((p) => p.value !== undefined),
+    d: dArr.filter((p) => p.value !== undefined),
+    j: jArr.filter((p) => p.value !== undefined),
+  };
 }
 
 function switchValMarket(m, clear = true) {
