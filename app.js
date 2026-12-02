@@ -1,7 +1,7 @@
 const API_BASE = "https://vango-member-hhjebqnncv.cn-hangzhou.fcapp.run";
 const DEFAULT_WATCHLIST = ["600519", "000001", "300750", "601318", "AAPL"];
 const SESSION_KEY = "vango-session";
-const PARAMS = { ma: [6, 12, 24], bollPeriod: 72, bollStd: 2, kdjN: 50 };
+const PARAMS = { ma: [5, 10, 30], bollPeriod: 72, bollStd: 2, kdjN: 50 };
 
 let chart, volumeChart, kdjChart;
 let candleSeries, maSeries = {};
