@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>股票盯盘终端 + 估值查询</title>
+  <title>WuFan估价数据查询 </title>
   <script src="https://unpkg.com/lightweight-charts@4.2.0/dist/lightweight-charts.standalone.production.js"></script>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -36,7 +36,7 @@
     #volume-chart { flex: 1; border-top: 1px solid #333; }
     #kdj-chart { flex: 1; border-top: 1px solid #333; }
 
-    /* 估值面板 */
+    /* 估值面板 - WuFan估价数据查询 */
     #valuation-panel {
       display: none;
       position: fixed;
@@ -136,10 +136,10 @@
 </head>
 <body>
   <div class="header">
-    <input id="codeInput" placeholder="输入代码添加" style="width:110px;" />
+    <input id="codeInput" placeholder="A股6位/美股代码" style="width:130px;" />
     <button onclick="addStock()">添加自选</button>
     <button onclick="loadData()">刷新</button>
-    <button class="gold" onclick="toggleValuation()">估值查询</button>
+    <button class="gold" onclick="toggleValuation()">WuFan估价数据查询</button>
     <span id="member-status">未登录</span>
     <span id="status">准备就绪</span>
   </div>
@@ -161,11 +161,11 @@
     </div>
   </div>
 
-  <!-- 估值查询面板 -->
+  <!-- WuFan估价数据查询 面板 -->
   <div id="valuation-panel">
     <div class="val-box">
       <div class="val-header">
-        <h2>WuFan 量化估价查询</h2>
+        <h2>WuFan估价数据查询</h2>
         <button class="danger" onclick="toggleValuation()">关闭</button>
       </div>
 
