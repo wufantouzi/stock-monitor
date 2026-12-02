@@ -12,7 +12,6 @@ let valMarket = "cn";
 let valUser = null;
 
 window.onload = () => {
-  // 用 addEventListener，避免 onclick 偶发失效
   document.getElementById("btnAdd").onclick = addStock;
   document.getElementById("btnQuery").onclick = onQueryClick;
   document.getElementById("btnRefresh").onclick = () => loadData(currentCode);
@@ -128,13 +127,29 @@ function onQueryClick() {
 }
 
 function initCharts() {
-  const opts = {
-    layout: { background: { color: "#0f0f0f" }, textColor: "#d1d4dc" },
-    grid: { vertLines: { color: "#1e1e1e" }, horzLines: { color: "#1e1e1e" } },
-    rightPriceScale: { borderColor: "#333" },
-    timeScale: { borderColor: "#333", timeVisible: true },
+  const gridOff = {
+    vertLines: { visible: false },
+    horzLines: { visible: false },
   };
-  chart = LightweightCharts.createChart(document.getElementById("main-chart"), opts);
+  const layout = {
+    background: { color: "#0f0f0f" },
+    textColor: "#d1d4dc",
+  };
+  const timeScaleCommon = {
+    borderColor: "#333",
+    rightOffset: 8,
+    barSpacing: 6,
+    lockVisibleTimeRangeOnResize: true,
+  };
+
+  chart = LightweightCharts.createChart(document.getElementById("main-chart"), {
+    layout,
+    grid: gridOff,
+    crosshair: { mode: LightweightCharts.CrosshairMode.Normal },
+    rightPriceScale: { borderColor: "#333", visible: true },
+    timeScale: { ...timeScaleCommon, timeVisible: true },
+  });
+
   candleSeries = chart.addCandlestickSeries({
     upColor: "#ef5350",
     downColor: "#26a69a",
@@ -142,43 +157,102 @@ function initCharts() {
     borderDownColor: "#26a69a",
     wickUpColor: "#ef5350",
     wickDownColor: "#26a69a",
+    priceLineVisible: false,
   });
+
   const maColors = ["#f5c542", "#2196f3", "#ab47bc"];
   PARAMS.ma.forEach((p, i) => {
-    maSeries[p] = chart.addLineSeries({ color: maColors[i % 3], lineWidth: 1, title: "MA" + p });
+    maSeries[p] = chart.addLineSeries({
+      color: maColors[i % 3],
+      lineWidth: 1,
+      title: "MA" + p,
+      lastValueVisible: true,
+      priceLineVisible: false,
+    });
   });
-  bollMid = chart.addLineSeries({ color: "#f5c542", lineWidth: 2, title: "BOLL中" });
-  bollUp = chart.addLineSeries({ color: "#9e9e9e", lineWidth: 1, lineStyle: 2 });
-  bollLow = chart.addLineSeries({ color: "#9e9e9e", lineWidth: 1, lineStyle: 2 });
+
+  bollMid = chart.addLineSeries({
+    color: "#f5c542",
+    lineWidth: 2,
+    title: "BOLL中",
+    lastValueVisible: true,
+    priceLineVisible: false,
+  });
+  bollUp = chart.addLineSeries({
+    color: "#9e9e9e",
+    lineWidth: 1,
+    lineStyle: 2,
+    lastValueVisible: false,
+    priceLineVisible: false,
+  });
+  bollLow = chart.addLineSeries({
+    color: "#9e9e9e",
+    lineWidth: 1,
+    lineStyle: 2,
+    lastValueVisible: false,
+    priceLineVisible: false,
+  });
 
   volumeChart = LightweightCharts.createChart(document.getElementById("volume-chart"), {
-    ...opts,
-    timeScale: { visible: false },
+    layout,
+    grid: gridOff,
+    rightPriceScale: { borderColor: "#333", visible: true },
+    timeScale: { ...timeScaleCommon, visible: false },
   });
-  volumeSeries = volumeChart.addHistogramSeries({ priceFormat: { type: "volume" } });
+  volumeSeries = volumeChart.addHistogramSeries({
+    priceFormat: { type: "volume" },
+    priceLineVisible: false,
+  });
 
   kdjChart = LightweightCharts.createChart(document.getElementById("kdj-chart"), {
-    ...opts,
-    timeScale: { visible: false },
+    layout,
+    grid: gridOff,
+    rightPriceScale: { borderColor: "#333", visible: true },
+    timeScale: { ...timeScaleCommon, visible: false },
   });
-  kSeries = kdjChart.addLineSeries({ color: "#f5c542", lineWidth: 1 });
-  dSeries = kdjChart.addLineSeries({ color: "#2196f3", lineWidth: 1 });
-  jSeries = kdjChart.addLineSeries({ color: "#ef5350", lineWidth: 1 });
-
-  chart.timeScale().subscribeVisibleLogicalRangeChange((range) => {
-    if (!range) return;
-    volumeChart.timeScale().setVisibleLogicalRange(range);
-    kdjChart.timeScale().setVisibleLogicalRange(range);
+  kSeries = kdjChart.addLineSeries({
+    color: "#f5c542",
+    lineWidth: 1,
+    priceLineVisible: false,
+  });
+  dSeries = kdjChart.addLineSeries({
+    color: "#2196f3",
+    lineWidth: 1,
+    priceLineVisible: false,
+  });
+  jSeries = kdjChart.addLineSeries({
+    color: "#ef5350",
+    lineWidth: 1,
+    priceLineVisible: false,
   });
 
-  // 窗口变化时重算尺寸
+  // 三图时间双向同步
+  let syncing = false;
+  function bindSync(source, targets) {
+    source.timeScale().subscribeVisibleLogicalRangeChange((range) => {
+      if (syncing || !range) return;
+      syncing = true;
+      targets.forEach((t) => {
+        try {
+          t.timeScale().setVisibleLogicalRange(range);
+        } catch (e) {}
+      });
+      syncing = false;
+    });
+  }
+  bindSync(chart, [volumeChart, kdjChart]);
+  bindSync(volumeChart, [chart, kdjChart]);
+  bindSync(kdjChart, [chart, volumeChart]);
+
   const resize = () => {
     const m = document.getElementById("main-chart");
     const v = document.getElementById("volume-chart");
     const k = document.getElementById("kdj-chart");
     if (m && chart) chart.applyOptions({ width: m.clientWidth, height: m.clientHeight });
-    if (v && volumeChart) volumeChart.applyOptions({ width: v.clientWidth, height: v.clientHeight });
-    if (k && kdjChart) kdjChart.applyOptions({ width: k.clientWidth, height: k.clientHeight });
+    if (v && volumeChart)
+      volumeChart.applyOptions({ width: v.clientWidth, height: v.clientHeight });
+    if (k && kdjChart)
+      kdjChart.applyOptions({ width: k.clientWidth, height: k.clientHeight });
   };
   window.addEventListener("resize", resize);
   setTimeout(resize, 50);
@@ -258,19 +332,19 @@ async function loadData(code) {
       last.changePercent ||
       (((last.close - prev.close) / prev.close) * 100).toFixed(2);
     status.textContent =
-      (data.name || code) +
-      "  现价:" +
-      last.close +
-      "  涨跌:" +
-      changePct +
-      "%";
+      (data.name || code) + "  现价:" + last.close + "  涨跌:" + changePct + "%";
     const signals = generateSignals(klines, ind);
     signalsDiv.textContent = signals.length
       ? "【信号】" + signals.join(" | ")
       : "暂无明显信号";
-    chart.timeScale().fitContent();
 
-    // 再刷一次尺寸，确保图能看见
+    chart.timeScale().fitContent();
+    const range = chart.timeScale().getVisibleLogicalRange();
+    if (range) {
+      volumeChart.timeScale().setVisibleLogicalRange(range);
+      kdjChart.timeScale().setVisibleLogicalRange(range);
+    }
+
     const m = document.getElementById("main-chart");
     if (m && chart) chart.applyOptions({ width: m.clientWidth, height: m.clientHeight });
   } catch (err) {
@@ -284,8 +358,8 @@ function generateSignals(klines, ind) {
   const signals = [];
   const len = klines.length;
   if (len < 30) return signals;
-  const last = klines[len - 1],
-    prev = klines[len - 2];
+  const last = klines[len - 1];
+  const prev = klines[len - 2];
   const lastK = ind.kdj.k[ind.kdj.k.length - 1]?.value;
   const prevK = ind.kdj.k[ind.kdj.k.length - 2]?.value;
   const lastD = ind.kdj.d[ind.kdj.d.length - 1]?.value;
