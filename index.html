@@ -363,34 +363,19 @@
   <div class="pay-card">
     <span class="close-btn" onclick="closePayModal()">&times;</span>
     
-    <h2>扫码开通会员</h2>
-    
-    <div style="margin-bottom:12px;">
-      <img src="./wechat-pay.jpg" 
-           alt="微信收款码" 
-           style="width: 240px; 
-                  height: 240px; 
-                  border-radius: 8px; 
-                  border: 1px solid #444;
-                  image-rendering: -webkit-optimize-contrast;
-                  image-rendering: crisp-edges;
-                  background: #fff;">
-    </div>
+ <h2>扫码开通会员</h2>
+      <div class="plan-name" id="payPlanName">A股估价查询VIP · 599元</div>
 
-    <p style="margin:5px 0 1px 0; font-size:13px; color:#dc2626; font-weight:600;">
-      扫码+选开哪个vip+填电话及贵姓,付款即可
-    </p>
-    <p style="margin:3px 0 1px 0; font-size:13px; color:#dc2626; font-weight:600;">
-     开通成功后,客服会发开通短信至您手机
-    </p>
-    <p style="margin:8px 0 0 0; font-size:12px; color:#888;">
-      若短信未收到，请微信：TrustFan2 或 QQ：755407305
-    </p>
+      <img src="./wechat-pay.jpg" alt="微信收款码">
+
+      <p class="tip">扫码选开通哪个VIP，填信息：电话 + 贵姓，再付款 </p>
+      <p class="tip">开通成功后，客服会发短信到您手机</p>
+      <p class="tip2">若短信未收到，请微信：TrustFan2 或 QQ：755407305</p>
   </div>
 </div>
-  <script src="app.js"></script>
-
   
+  
+  <script src="app.js"></script>
   <script>
     function openPayModal() {
       document.getElementById('payModal').style.display = 'flex';
