@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <title>开通会员 - WuFan 估价数值查询</title>
+  <title>开通会员 - WuFan 量化估值查询</title>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body {
@@ -132,6 +132,7 @@
       font-size: 15px;
       border: none;
       cursor: pointer;
+      width: 100%;
     }
     .card .btn:hover { filter: brightness(1.05); }
     .footer-tip {
@@ -140,6 +141,71 @@
       color: #888;
       line-height: 1.7;
       text-align: center;
+    }
+
+    /* 支付弹窗 */
+    #payModal {
+      display: none;
+      position: fixed;
+      top: 0; left: 0;
+      width: 100%; height: 100%;
+      background: rgba(0,0,0,0.78);
+      z-index: 9999;
+      justify-content: center;
+      align-items: center;
+      padding: 16px;
+    }
+    .pay-card {
+      background: #1a1a1a;
+      width: 100%;
+      max-width: 380px;
+      border-radius: 14px;
+      padding: 28px 20px 24px;
+      position: relative;
+      box-shadow: 0 10px 40px rgba(0,0,0,0.5);
+      text-align: center;
+      border: 1px solid #333;
+    }
+    .pay-card h2 {
+      margin: 0 0 6px 0;
+      font-size: 20px;
+      color: #f0d48a;
+    }
+    .pay-card .plan-name {
+      font-size: 15px;
+      color: #ccc;
+      margin-bottom: 14px;
+    }
+    .pay-card .close-btn {
+      position: absolute;
+      right: 14px;
+      top: 10px;
+      font-size: 28px;
+      cursor: pointer;
+      color: #888;
+      line-height: 1;
+    }
+    .pay-card .close-btn:hover { color: #fff; }
+    .pay-card img {
+      width: 240px;
+      height: 240px;
+      border-radius: 8px;
+      border: 1px solid #444;
+      background: #fff;
+      margin-bottom: 12px;
+    }
+    .pay-card .tip {
+      margin: 4px 0;
+      font-size: 13px;
+      color: #dc2626;
+      font-weight: 600;
+      line-height: 1.5;
+    }
+    .pay-card .tip2 {
+      margin-top: 10px;
+      font-size: 12px;
+      color: #888;
+      line-height: 1.5;
     }
   </style>
 </head>
@@ -153,7 +219,7 @@
     <div class="notice">
       <p><strong>开通说明</strong></p>
       <p>1）选择需要的会员档位</p>
-      <p>2）添加微信 / QQ / 推特联系开通即可</p>
+      <p>2）点击下方按钮扫码付款，按提示完成支付即可。</p>
       <p>3）开通成功后刷新，直接回本站登录使用估值查询与自选功能</p>
       <p class="contact">
         微信：TrustFan2<br />
@@ -171,7 +237,7 @@
           <li>365 天内不限次数查询 5000 多只 A股多种估值模型</li>
           <li>专为只需A股估价工具的用户设计</li>
         </ul>
-        <a class="btn" href="#" onclick="alert('请添加微信 TrustFan2 或 QQ 755407305 联系开通A股VIP'); return false;">联系开通 A股VIP</a>
+        <button class="btn" onclick="openPayModal('A股估价查询VIP')">联系开通 A股VIP</button>
       </div>
 
       <div class="card">
@@ -182,7 +248,7 @@
           <li>365 天内不限次数查询 3000 多只美股多种估值模型</li>
           <li>专为只需美股估价工具的用户设计</li>
         </ul>
-        <a class="btn" href="#" onclick="alert('请添加微信 TrustFan2 或 QQ 755407305 联系开通美股VIP'); return false;">联系开通 美股VIP</a>
+        <button class="btn" onclick="openPayModal('美股估价查询VIP')">联系开通 美股VIP</button>
       </div>
     </div>
 
@@ -192,8 +258,39 @@
     <p class="footer-tip">
       本网站多估值模型的估价查询结果，仅作为投资参考，不保证绝对收益、盈亏自负。望知晓！！
     </p>
-
-    
   </div>
+
+  <!-- 支付码弹窗 -->
+  <div id="payModal">
+    <div class="pay-card">
+      <span class="close-btn" onclick="closePayModal()">&times;</span>
+      <h2>扫码开通会员</h2>
+      <div class="plan-name" id="payPlanName">A股估价查询VIP · 599元</div>
+
+      <img src="./wechat-pay.jpg" alt="微信收款码">
+
+      <p class="tip">扫码后请备注：电话 + 贵姓 + 开通哪个VIP</p>
+      <p class="tip">开通成功后，客服会发短信到您手机</p>
+      <p class="tip2">若短信未收到，请微信：TrustFan2 或 QQ：755407305</p>
+    </div>
+  </div>
+
+  <script>
+    function openPayModal(planName) {
+      document.getElementById('payPlanName').textContent = planName + ' · 599元';
+      document.getElementById('payModal').style.display = 'flex';
+    }
+
+    function closePayModal() {
+      document.getElementById('payModal').style.display = 'none';
+    }
+
+    // 点击遮罩关闭
+    document.getElementById('payModal').addEventListener('click', function(e) {
+      if (e.target === this) {
+        closePayModal();
+      }
+    });
+  </script>
 </body>
 </html>
