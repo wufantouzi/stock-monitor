@@ -5,9 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <title>WuFan 量化估值查询</title>
 
-  
-
-   <script src="lightweight-charts.standalone.production.js"></script>
+  <script src="lightweight-charts.standalone.production.js"></script>
 
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -26,7 +24,6 @@
       padding: 10px 14px;
       padding-top: max(10px, env(safe-area-inset-top));
     }
-    /* 标题单独一行 */
     .header-title {
       width: 100%;
       font-size: 22px;
@@ -70,7 +67,7 @@
     .panel-watch { border-left: 1px solid #333; }
     .panel-title {
       padding: 12px 14px;
-      font-size: 18px;          /* 放大 */
+      font-size: 18px;
       font-weight: 800;
       color: #f0d48a;
       border-bottom: 1px solid #333;
@@ -100,24 +97,22 @@
       margin-top: 14px; padding-top: 12px; border-top: 1px solid #333;
       display: flex; flex-direction: column; gap: 8px;
     }
-
     #val-account { font-size: 12px; color: #888; line-height: 1.4; }
-.val-tip {
-  font-size: 13px;
-  line-height: 1.55;
-  margin-top: 8px;
-}
-.val-tip p {
-  margin: 0 0 8px 0;
-  color: #e65100;          /* 深橙色 */
-}
-.val-tip p:last-child {
-  margin-bottom: 0;
-}
-.val-tip strong {
-  color: #e65100;          /* 深橙色 */
-}
-    
+    .val-tip {
+      font-size: 13px;
+      line-height: 1.55;
+      margin-top: 8px;
+    }
+    .val-tip p {
+      margin: 0 0 8px 0;
+      color: #e65100;
+    }
+    .val-tip p:last-child {
+      margin-bottom: 0;
+    }
+    .val-tip strong {
+      color: #e65100;
+    }
     .panel-chart {
       flex: 1; min-width: 0; min-height: 0;
       display: flex; flex-direction: column; background: #0f0f0f;
@@ -167,6 +162,44 @@
     .login-row { display: flex; gap: 8px; }
     .login-row input { flex: 1; }
     #login-msg { font-size: 12px; color: #aaa; min-height: 18px; }
+
+    /* 支付弹窗样式 */
+    #payModal {
+      display: none;
+      position: fixed;
+      top: 0; left: 0;
+      width: 100%; height: 100%;
+      background: rgba(0,0,0,0.75);
+      z-index: 9999;
+      justify-content: center;
+      align-items: center;
+    }
+    .pay-card {
+      background: #1a1a1a;
+      width: 90%;
+      max-width: 400px;
+      border-radius: 14px;
+      padding: 28px 20px;
+      position: relative;
+      box-shadow: 0 10px 40px rgba(0,0,0,0.5);
+      text-align: center;
+      border: 1px solid #333;
+    }
+    .pay-card h2 {
+      margin: 0 0 8px 0;
+      font-size: 22px;
+      color: #f0d48a;
+    }
+    .pay-card .close-btn {
+      position: absolute;
+      right: 16px;
+      top: 12px;
+      font-size: 28px;
+      cursor: pointer;
+      color: #888;
+      line-height: 1;
+    }
+
     @media (max-width: 960px) {
       .header-title { font-size: 18px; }
       .main { flex-direction: column; }
@@ -211,16 +244,21 @@
         <div class="account-bar">
           <button type="button" id="btnLoginVal">登录 / 查看会员</button>
           <button type="button" class="ghost" id="btnLogoutVal">退出登录</button>
+          
+          <!-- 开通会员按钮 -->
+          <button type="button" class="gold" onclick="openPayModal()" style="width:100%; margin-top:6px;">
+            开通会员
+          </button>
+          
           <span id="val-account">未登录</span>
          
-             <div class="val-tip">
-  <p><strong>估价系统简介</strong></p>
-  <p>1】该估价查询，可随时查询5000多只A股+3500多只美股的估价（由Ai提取财务数据，采用多种估值模型计算）。</p>
-  <p>2】该估价模型，经作者8年观察实践，效果不错！适合专业投资者做价投组合时参考！适合小白自己构建价投组合。</p>
-  <p>3】如需开通会员，可添加微信：TrustFan2 QQ:755407305 推特：@ai18431588</p>
-  <p>4】该量化估价查询结果，仅供投资参考，不保证绝对收益、盈亏自负。望知晓！！</p>
-            </div>
-          
+          <div class="val-tip">
+            <p><strong>估价系统简介</strong></p>
+            <p>1】该估价查询，可随时查询5000多只A股+3500多只美股的估价（由Ai提取财务数据，采用多种估值模型计算）。</p>
+            <p>2】该估价模型，经作者8年观察实践，效果不错！适合专业投资者做价投组合时参考！适合小白自己构建价投组合。</p>
+            <p>3】如需开通会员，可点击上方「开通会员」按钮，或添加微信：TrustFan2 QQ:755407305 推特：@ai18431588</p>
+            <p>4】该量化估价查询结果，仅供投资参考，不保证绝对收益、盈亏自负。望知晓！！</p>
+          </div>
         </div>
       </div>
     </div>
@@ -243,6 +281,8 @@
     <button type="button" class="active" data-tab="chart">行情</button>
     <button type="button" data-tab="watch">自选</button>
   </div>
+
+  <!-- 登录弹窗 -->
   <div id="login-modal">
     <div class="login-card">
       <h3>手机号登录</h3>
@@ -256,55 +296,45 @@
       <button type="button" class="ghost" style="width:100%;margin-top:8px;" id="btnHideLogin">取消</button>
     </div>
   </div>
+
+  <!-- 支付弹窗 -->
+  <div id="payModal">
+    <div class="pay-card">
+      <span class="close-btn" onclick="closePayModal()">&times;</span>
+      
+      <h2>开通会员</h2>
+      <p style="margin:0 0 18px 0; color:#aaa; font-size:14px;">支付成功后请截图发给管理员开通</p>
+
+      <div style="margin-bottom:12px;">
+        <img src="./wechat-pay.jpg" 
+             alt="微信收款码" 
+             style="width:220px; height:220px; border-radius:8px; border:1px solid #444;">
+      </div>
+
+      <p style="margin:14px 0 6px 0; font-size:16px; color:#eee; font-weight:500;">请使用微信扫一扫支付，并在备注处填上您的手机号。</p>
+      <p style="margin:0; font-size:13px; color:#888;"> 如有疑问请添加，微信：TrustFan2   或 QQ：755407305   <br>
+       
+      </p>
+    </div>
+  </div>
+
   <script src="app.js"></script>
 
-<!-- 开通会员按钮（可先放在这里测试，之后再移到你想要的位置） -->
-<button onclick="openPayModal()" style="padding: 10px 24px; background: #07c160; color: white; border: none; border-radius: 6px; font-size: 16px; cursor: pointer; margin: 20px;">
-  开通会员
-</button>
-
-<!-- 支付弹窗 -->
-<div id="payModal" style="display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.65); z-index:9999; justify-content:center; align-items:center;">
-  <div style="background:white; width:90%; max-width:400px; border-radius:12px; padding:24px 20px; position:relative; box-shadow:0 10px 30px rgba(0,0,0,0.25); text-align:center;">
-    
-    <span onclick="closePayModal()" style="position:absolute; right:14px; top:10px; font-size:26px; cursor:pointer; color:#999; line-height:1;">&times;</span>
-    
-    <h2 style="margin:0 0 6px 0; font-size:20px;">开通会员</h2>
-    <p style="margin:0 0 18px 0; color:#666; font-size:14px;">支付成功后请截图发给管理员开通</p>
-
-    <div style="margin-bottom:8px;">
-      <!-- 👇 改成你实际的图片路径 -->
-     
-  <img src="./wechat-pay.jpg" 
-     alt="微信收款码" 
-     style="width:220px; height:220px; border:1px solid #eee; border-radius:8px;">      
-    </div>
-
-    <p style="margin:12px 0 4px 0; font-size:15px; color:#333; font-weight:500;">请使用微信扫一扫支付</p>
-    <p style="margin:0; font-size:13px; color:#999;">支付成功后，请添加微信：TrustFan2   QQ：755407305  </p>
-  </div>
-</div>
-
-<script>
-  function openPayModal() {
-    document.getElementById('payModal').style.display = 'flex';
-  }
-  
-  function closePayModal() {
-    document.getElementById('payModal').style.display = 'none';
-  }
-
-  document.getElementById('payModal').addEventListener('click', function(e) {
-    if (e.target === this) {
-      closePayModal();
+  <script>
+    function openPayModal() {
+      document.getElementById('payModal').style.display = 'flex';
     }
-  });
-</script>
+    
+    function closePayModal() {
+      document.getElementById('payModal').style.display = 'none';
+    }
 
-
-
-
-
-  
+    // 点击遮罩层关闭弹窗
+    document.getElementById('payModal').addEventListener('click', function(e) {
+      if (e.target === this) {
+        closePayModal();
+      }
+    });
+  </script>
 </body>
 </html>
