@@ -257,5 +257,54 @@
     </div>
   </div>
   <script src="app.js"></script>
+
+
+<!-- 开通会员按钮（可先放在这里测试，之后再移到你想要的位置） -->
+<button onclick="openPayModal()" style="padding: 10px 24px; background: #07c160; color: white; border: none; border-radius: 6px; font-size: 16px; cursor: pointer; margin: 20px;">
+  开通会员
+</button>
+
+<!-- 支付弹窗 -->
+<div id="payModal" style="display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.65); z-index:9999; justify-content:center; align-items:center;">
+  <div style="background:white; width:90%; max-width:400px; border-radius:12px; padding:24px 20px; position:relative; box-shadow:0 10px 30px rgba(0,0,0,0.25); text-align:center;">
+    
+    <span onclick="closePayModal()" style="position:absolute; right:14px; top:10px; font-size:26px; cursor:pointer; color:#999; line-height:1;">&times;</span>
+    
+    <h2 style="margin:0 0 6px 0; font-size:20px;">开通会员</h2>
+    <p style="margin:0 0 18px 0; color:#666; font-size:14px;">支付成功后请截图发给管理员开通</p>
+
+    <div style="margin-bottom:8px;">
+      <!-- 👇 改成你实际的图片路径 -->
+      <img src="./images/wechat-pay.jpg" 
+           alt="微信收款码" 
+           style="width:220px; height:220px; border:1px solid #eee; border-radius:8px;">
+    </div>
+
+    <p style="margin:12px 0 4px 0; font-size:15px; color:#333; font-weight:500;">请使用微信扫一扫支付</p>
+    <p style="margin:0; font-size:13px; color:#999;">固定金额收款码</p>
+  </div>
+</div>
+
+<script>
+  function openPayModal() {
+    document.getElementById('payModal').style.display = 'flex';
+  }
+  
+  function closePayModal() {
+    document.getElementById('payModal').style.display = 'none';
+  }
+
+  document.getElementById('payModal').addEventListener('click', function(e) {
+    if (e.target === this) {
+      closePayModal();
+    }
+  });
+</script>
+
+
+
+
+
+  
 </body>
 </html>
