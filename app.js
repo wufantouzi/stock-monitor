@@ -900,7 +900,7 @@ async function doValLookup() {
       (item["名称"] || item.name || "") +
       " (" +
       code +
-      ")</p><p style='color:#ff9800'>需会员或次数已用完</p>" +
+      ")</p><p style='color:#ff9800'> 非会员注册登录5次免费查询，开通会员不限次数。    </p>" +
       "<button type='button' class='gold' onclick=\"window.open('./vip.html','_blank')\">去开通</button></div>";
   } catch (err) {
     status.textContent = "查询失败：" + err.message;
