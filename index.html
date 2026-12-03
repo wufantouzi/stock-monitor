@@ -5,7 +5,6 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <title>WuFan 量化估值查询</title>
   
-  
   <script src="lightweight-charts.standalone.production.js"></script>
 
   <style>
@@ -19,8 +18,7 @@
       -webkit-tap-highlight-color: transparent;
     }
 
-    
-    /* ========== 顶部 Header 新布局 ========== */
+    /* ========== 顶部 Header ========== */
     .header {
       background: #1a1a1a;
       border-bottom: 1px solid #333;
@@ -36,8 +34,6 @@
       margin-bottom: 10px;
       line-height: 1.3;
     }
-
-    /* 第一行：输入框 + 添加自选 + 查询估值 */
     .header-row1 {
       display: flex;
       gap: 8px;
@@ -49,8 +45,6 @@
       min-width: 0;
       max-width: 240px;
     }
-
-    /* 第二行：刷新 + 登录 + 状态信息 */
     .header-row2 {
       display: flex;
       gap: 8px;
@@ -204,50 +198,45 @@
     .login-row input { flex: 1; }
     #login-msg { font-size: 12px; color: #aaa; min-height: 18px; }
 
-  /* 支付弹窗样式 */
-#payModal {
-  display: none;
-  position: fixed;
-  top: 0; left: 0;
-  width: 100%; height: 100%;
-  background: rgba(0,0,0,0.78);
-  z-index: 9999;
-  justify-content: center;
-  align-items: center;
-  padding: 16px;
-}
-.pay-card {
-  background: #1a1a1a;
-  width: 100%;
-  max-width: 380px;
-  border-radius: 14px;
-  padding: 28px 20px 24px;
-  position: relative;
-  box-shadow: 0 10px 40px rgba(0,0,0,0.5);
-  text-align: center;
-  border: 1px solid #333;
-}
-.pay-card h2 {
-  margin: 0 0 6px 0;
-  font-size: 20px;
-  color: #f0d48a;
-}
-.pay-card .close-btn {
-  position: absolute;
-  right: 14px;
-  top: 10px;
-  font-size: 28px;
-  cursor: pointer;
-  color: #888;
-  line-height: 1;
-}
-.pay-card .close-btn:hover {
-  color: #fff;
-}
+    /* 支付弹窗 */
+    #payModal {
+      display: none;
+      position: fixed;
+      top: 0; left: 0;
+      width: 100%; height: 100%;
+      background: rgba(0,0,0,0.78);
+      z-index: 9999;
+      justify-content: center;
+      align-items: center;
+      padding: 16px;
+    }
+    .pay-card {
+      background: #1a1a1a;
+      width: 100%;
+      max-width: 380px;
+      border-radius: 14px;
+      padding: 28px 20px 24px;
+      position: relative;
+      box-shadow: 0 10px 40px rgba(0,0,0,0.5);
+      text-align: center;
+      border: 1px solid #333;
+    }
+    .pay-card h2 {
+      margin: 0 0 6px 0;
+      font-size: 20px;
+      color: #f0d48a;
+    }
+    .pay-card .close-btn {
+      position: absolute;
+      right: 14px;
+      top: 10px;
+      font-size: 28px;
+      cursor: pointer;
+      color: #888;
+      line-height: 1;
+    }
+    .pay-card .close-btn:hover { color: #fff; }
 
-
-
-    
     @media (max-width: 960px) {
       .header-title { font-size: 18px; }
       .header-row1 input { max-width: none; }
@@ -264,14 +253,14 @@
   <div class="header">
     <div class="header-title">WuFan 量化估值查询</div>
 
-    <!-- 第一行：输入 + 添加自选 + 查询估值 -->
+    <!-- 第一行 -->
     <div class="header-row1">
       <input id="codeInput" placeholder="A股6位 / 美股代码" />
-      <button type="button" id="btnAdd">添自选</button>
-      <button type="button" id="btnQuery" class="gold">查估值</button>
+      <button type="button" id="btnAdd">添加自选</button>
+      <button type="button" id="btnQuery" class="gold">查询估值</button>
     </div>
 
-    <!-- 第二行：刷新 + 登录 + 状态 -->
+    <!-- 第二行 -->
     <div class="header-row2">
       <button type="button" id="btnRefresh">刷新</button>
       <button type="button" id="btnLoginTop">登录</button>
@@ -284,7 +273,8 @@
   <div id="signals">暂无信号</div>
 
   <div class="main">
-    <div class="panel-val" id="panelVal">
+    <!-- 估值面板（手机默认显示） -->
+    <div class="panel-val m-show" id="panelVal">
       <div class="panel-title">量化估价查询</div>
       <div class="panel-val-body">
         <div class="market-switch">
@@ -293,7 +283,7 @@
         </div>
         <div class="search-row">
           <input id="val-query" type="text" placeholder="代码或名称" />
-          <button type="button" class="gold" id="btnValLookup">查估值</button>
+          <button type="button" class="gold" id="btnValLookup">查询估值</button>
         </div>
         <p id="val-status"></p>
         <div id="val-result"></div>
@@ -319,12 +309,14 @@
       </div>
     </div>
 
-    <div class="panel-chart m-show" id="panelChart">
+    <!-- 图表面板 -->
+    <div class="panel-chart" id="panelChart">
       <div id="main-chart"></div>
       <div id="volume-chart"></div>
       <div id="kdj-chart"></div>
     </div>
 
+    <!-- 自选面板 -->
     <div class="panel-watch" id="panelWatch">
       <div class="panel-title">自选股</div>
       <div class="watch-head">
@@ -335,9 +327,10 @@
     </div>
   </div>
 
+  <!-- 底部三个控件（手机端显示） -->
   <div class="mobile-tabs" id="mobileTabs">
-    <button type="button" data-tab="val">估值</button>
-    <button type="button" class="active" data-tab="chart">行情</button>
+    <button type="button" class="active" data-tab="val">估值</button>
+    <button type="button" data-tab="chart">行情</button>
     <button type="button" data-tab="watch">自选</button>
   </div>
 
@@ -355,8 +348,6 @@
       <button type="button" class="ghost" style="width:100%;margin-top:8px;" id="btnHideLogin">取消</button>
     </div>
   </div>
-
-
 
 <!-- 支付弹窗 -->
 <div id="payModal">
