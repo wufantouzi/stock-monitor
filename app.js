@@ -17,7 +17,6 @@ let valUser = null;
 let syncing = false;
 
 
-
 window.onload = () => {
   document.getElementById("btnAdd").onclick = addStock;
   document.getElementById("btnQuery").onclick = onQueryClick;
