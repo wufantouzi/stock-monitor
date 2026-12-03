@@ -5,8 +5,6 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <title>WuFan 量化估值查询</title>
   
-
-  
   <script src="lightweight-charts.standalone.production.js"></script>
 
   <style>
@@ -19,28 +17,51 @@
       display: flex; flex-direction: column; overflow: hidden;
       -webkit-tap-highlight-color: transparent;
     }
+
+    /* ========== 顶部 Header 新布局 ========== */
     .header {
       background: #1a1a1a;
       border-bottom: 1px solid #333;
       flex-shrink: 0;
-      padding: 10px 14px;
+      padding: 10px 14px 12px;
       padding-top: max(10px, env(safe-area-inset-top));
     }
     .header-title {
-      width: 100%;
-      font-size: 22px;
+      font-size: 20px;
       font-weight: 800;
       color: #f0d48a;
       letter-spacing: 0.5px;
       margin-bottom: 10px;
       line-height: 1.3;
     }
-    .header-bar {
+
+    /* 第一行：输入框 + 添加自选 + 查询估值 */
+    .header-row1 {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      margin-bottom: 8px;
+    }
+    .header-row1 input {
+      flex: 1;
+      min-width: 0;
+      max-width: 240px;
+    }
+
+    /* 第二行：刷新 + 登录 + 状态信息 */
+    .header-row2 {
       display: flex;
       gap: 8px;
       align-items: center;
       flex-wrap: wrap;
+      font-size: 13px;
     }
+    .header-row2 button {
+      padding: 6px 12px;
+      min-height: 32px;
+      font-size: 13px;
+    }
+
     input, button {
       padding: 8px 12px; border-radius: 6px; border: 1px solid #444;
       background: #222; color: #fff; font-size: 14px; min-height: 36px;
@@ -53,13 +74,29 @@
     }
     button.ghost { background: #444; color: #eee; }
     #btnLogout, #btnLogoutVal { display: none; }
-    #status { font-size: 12px; color: #aaa; flex: 1; min-width: 100px; line-height: 1.3; }
-    #member-status { font-size: 12px; color: #aaa; white-space: nowrap; }
+
+    #member-status {
+      font-size: 13px;
+      color: #aaa;
+      white-space: nowrap;
+    }
+    #status {
+      font-size: 13px;
+      color: #ccc;
+      flex: 1;
+      min-width: 140px;
+      line-height: 1.4;
+    }
+    #status .up { color: #ef5350; font-weight: 600; }
+    #status .down { color: #26a69a; font-weight: 600; }
+    #status .flat { color: #aaa; }
+
     #signals {
       padding: 6px 12px; color: #ff9800; font-size: 12px; background: #1a1a1a;
       border-bottom: 1px solid #333; min-height: 28px; flex-shrink: 0;
       overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
     }
+
     .main { display: flex; flex: 1; min-height: 0; overflow: hidden; }
     .panel-val, .panel-watch {
       width: 320px; min-width: 260px; background: #161616;
@@ -109,12 +146,9 @@
       margin: 0 0 8px 0;
       color: #e65100;
     }
-    .val-tip p:last-child {
-      margin-bottom: 0;
-    }
-    .val-tip strong {
-      color: #e65100;
-    }
+    .val-tip p:last-child { margin-bottom: 0; }
+    .val-tip strong { color: #e65100; }
+
     .panel-chart {
       flex: 1; min-width: 0; min-height: 0;
       display: flex; flex-direction: column; background: #0f0f0f;
@@ -122,6 +156,7 @@
     #main-chart { flex: 3 1 0; min-height: 160px; width: 100%; }
     #volume-chart { flex: 1 1 0; min-height: 70px; width: 100%; border-top: 1px solid #333; }
     #kdj-chart { flex: 1 1 0; min-height: 70px; width: 100%; border-top: 1px solid #333; }
+
     .watch-head {
       display: grid; grid-template-columns: 72px 1fr 64px 28px; gap: 4px;
       padding: 8px 10px; font-size: 12px; color: #888;
@@ -142,6 +177,7 @@
     .watch-item .chg.down { color: #26a69a; }
     .watch-item .chg.flat { color: #888; }
     .watch-item .remove { color: #f44336; opacity: 0.55; text-align: center; font-size: 16px; }
+
     .mobile-tabs {
       display: none; flex-shrink: 0; border-top: 1px solid #333;
       background: #1a1a1a; padding-bottom: env(safe-area-inset-bottom);
@@ -151,6 +187,7 @@
       padding: 12px 8px; font-size: 13px; min-height: 48px;
     }
     .mobile-tabs button.active { color: #f0d48a; background: #222; }
+
     #login-modal {
       display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.75);
       z-index: 200; place-items: center; padding: 16px;
@@ -165,7 +202,7 @@
     .login-row input { flex: 1; }
     #login-msg { font-size: 12px; color: #aaa; min-height: 18px; }
 
-    /* 支付弹窗样式 */
+    /* 支付弹窗 */
     #payModal {
       display: none;
       position: fixed;
@@ -204,6 +241,7 @@
 
     @media (max-width: 960px) {
       .header-title { font-size: 18px; }
+      .header-row1 input { max-width: none; }
       .main { flex-direction: column; }
       .panel-val, .panel-watch, .panel-chart {
         width: 100%; min-width: 0; border: none; display: none; flex: 1; min-height: 0;
@@ -216,10 +254,16 @@
 <body>
   <div class="header">
     <div class="header-title">WuFan 量化估值查询</div>
-    <div class="header-bar">
-      <input id="codeInput" placeholder="A股6位/美股代码" style="width:120px;" />
+
+    <!-- 第一行：输入 + 添加自选 + 查询估值 -->
+    <div class="header-row1">
+      <input id="codeInput" placeholder="A股6位 / 美股代码" />
       <button type="button" id="btnAdd">添加自选</button>
-      <button type="button" id="btnQuery">查询估值</button>
+      <button type="button" id="btnQuery" class="gold">查询估值</button>
+    </div>
+
+    <!-- 第二行：刷新 + 登录 + 状态 -->
+    <div class="header-row2">
       <button type="button" id="btnRefresh">刷新</button>
       <button type="button" id="btnLoginTop">登录</button>
       <button type="button" class="ghost" id="btnLogout">退出登录</button>
@@ -227,7 +271,9 @@
       <span id="status">准备就绪</span>
     </div>
   </div>
+
   <div id="signals">暂无信号</div>
+
   <div class="main">
     <div class="panel-val" id="panelVal">
       <div class="panel-title">量化估价查询</div>
@@ -247,7 +293,6 @@
           <button type="button" id="btnLoginVal">登录 / 查看会员</button>
           <button type="button" class="ghost" id="btnLogoutVal">退出登录</button>
           
-          <!-- 开通会员按钮 -->
           <button type="button" class="gold" onclick="openPayModal()" style="width:100%; margin-top:6px;">
             开通会员
           </button>
@@ -264,11 +309,13 @@
         </div>
       </div>
     </div>
+
     <div class="panel-chart m-show" id="panelChart">
       <div id="main-chart"></div>
       <div id="volume-chart"></div>
       <div id="kdj-chart"></div>
     </div>
+
     <div class="panel-watch" id="panelWatch">
       <div class="panel-title">自选股</div>
       <div class="watch-head">
@@ -278,13 +325,12 @@
       <div class="watchlist" id="watchlist"></div>
     </div>
   </div>
+
   <div class="mobile-tabs" id="mobileTabs">
     <button type="button" data-tab="val">估值</button>
     <button type="button" class="active" data-tab="chart">行情</button>
     <button type="button" data-tab="watch">自选</button>
   </div>
-
-  
 
   <!-- 登录弹窗 -->
   <div id="login-modal">
@@ -305,45 +351,23 @@
   <div id="payModal">
     <div class="pay-card">
       <span class="close-btn" onclick="closePayModal()">&times;</span>
-      
       <h2>开通会员</h2>
 
-     
+      <div style="margin-bottom:12px;">
+        <img src="./wechat-pay.jpg" 
+             alt="微信收款码" 
+             style="width: 240px; 
+                    height: 240px; 
+                    border-radius: 8px; 
+                    border: 1px solid #444;
+                    image-rendering: -webkit-optimize-contrast;
+                    image-rendering: crisp-edges;
+                    background: #fff;">
+      </div>
 
-     
-     <!--
-       <p style="margin:0 0 18px 0; color:#aaa; font-size:14px;">支付成功后请截图发给管理员开通</p>  
-     -->
-
-      
-
-<div style="margin-bottom:12px;">
-  <img src="./wechat-pay.jpg" 
-       alt="微信收款码" 
-       style="width: 240px; 
-              height: 240px; 
-              border-radius: 8px; 
-              border: 1px solid #444;
-              image-rendering: -webkit-optimize-contrast;
-              image-rendering: crisp-edges;
-              background: #fff;">
-</div>
-
-
-
-      
       <p style="margin:5px 0 1px 0; font-size:13px; color:#dc2626; font-weight:600;">扫码+选对应vip服务+填电话及贵姓,再付款即可。</p>
       <p style="margin:3px 0 1px 0; font-size:13px; color:#dc2626; font-weight:600;">开通成功后，客服自动下发开通成功短信至您手机。</p>
       <p style="margin:3px 0 1px 0; font-size:13px; color:#dc2626; font-weight:600;">若短信未收到，微信：TrustFan2 或 QQ：755407305。</p>
-
-      
-      
-      <!--
-      <p style="margin:0; font-size:13px; color:#888;"> 若短信未及时，微信：TrustFan2 或 QQ：755407305  <br> </p>
-      -->
-
-      
-      
     </div>
   </div>
 
@@ -358,7 +382,6 @@
       document.getElementById('payModal').style.display = 'none';
     }
 
-    // 点击遮罩层关闭弹窗
     document.getElementById('payModal').addEventListener('click', function(e) {
       if (e.target === this) {
         closePayModal();
