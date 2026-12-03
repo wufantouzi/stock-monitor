@@ -59,7 +59,9 @@ window.onload = () => {
 
   loadData(currentCode);
   refreshWatchMeta();
-  if (window.matchMedia("(max-width: 960px)").matches) switchMobileTab("chart");
+ 
+ if (window.matchMedia("(max-width: 960px)").matches) switchMobileTab("val"); 
+  
 };
 
 function isLoggedIn() {
