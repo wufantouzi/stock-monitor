@@ -496,6 +496,7 @@ async function loadData(code) {
   const market = detectMarket(code);
   const status = document.getElementById("status");
   const signalsDiv = document.getElementById("signals");
+  
   status.textContent = "正在加载 " + code + " ...";
   signalsDiv.textContent = "加载中...";
 
@@ -560,14 +561,33 @@ async function loadData(code) {
     dSeries.setData(ind.kdj.d);
     jSeries.setData(ind.kdj.j);
 
-    status.textContent =
-      (data.name || code) +
-      "  现价:" +
-      last.close +
-      "  涨跌:" +
-      (chg ||
-        (((last.close - prev.close) / prev.close) * 100).toFixed(2)) +
-      "%";
+  
+      
+          
+    
+ //   status.textContent =
+ //     (data.name || code) +
+  //    "  现价:" +
+  //    last.close +
+   //   "  涨跌:" +
+   //   (chg ||
+    //      (((last.close - prev.close) / prev.close) * 100).toFixed(2)) +
+    //    "%";
+
+
+
+const changeVal = parseFloat(
+  chg || (((last.close - prev.close) / prev.close) * 100).toFixed(2)
+);
+const changeClass = changeVal > 0 ? "up" : changeVal < 0 ? "down" : "flat";
+const changeText = (changeVal > 0 ? "+" : "") + changeVal.toFixed(2) + "%";
+
+status.innerHTML =
+  `<b>${data.name || code}</b> &nbsp; 现价:<b>${last.close}</b> &nbsp; ` +
+  `涨跌:<span class="${changeClass}">${changeText}</span>`;
+    
+
+    
     const signals = generateSignals(klines, ind);
     signalsDiv.textContent = signals.length
       ? "【信号】" + signals.join(" | ")
