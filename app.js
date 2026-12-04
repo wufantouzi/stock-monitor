@@ -6,7 +6,6 @@ const MAX_WATCH = 5;
 const SESSION_KEY = "vango-session";
 const PARAMS = { ma: [5, 10, 30], bollMid: 72, bollVar: 72, bollMult: 1.6, kdjN: 50 };
 
-
 let chart, volumeChart, kdjChart;
 let candleSeries, maSeries = {};
 let bollMid, bollUp, bollLow, volumeSeries, kSeries, dSeries, jSeries;
@@ -17,10 +16,9 @@ let valMarket = "us";
 let valUser = null;
 let syncing = false;
 
-
 window.onload = () => {
-  document.getElementById("btnAdd").onclick = addStock;
-  document.getElementById("btnQuery").onclick = onQueryClick;
+  document.getElementById("btnAdd").onclick = onAddClick;          // 新逻辑
+  document.getElementById("btnQuery").onclick = onQueryClick;      // 新逻辑
   document.getElementById("btnRefresh").onclick = () => loadData(currentCode);
   document.getElementById("btnLoginTop").onclick = showLogin;
   document.getElementById("btnLoginVal").onclick = showLogin;
@@ -61,8 +59,7 @@ window.onload = () => {
   loadData(currentCode);
   refreshWatchMeta();
  
- if (window.matchMedia("(max-width: 960px)").matches) switchMobileTab("val"); 
-  
+  if (window.matchMedia("(max-width: 960px)").matches) switchMobileTab("val"); 
 };
 
 function isLoggedIn() {
@@ -214,28 +211,72 @@ async function refreshWatchMeta() {
   renderWatchlist();
 }
 
-function addStock() {
-  const gate = canAddWatch();
-  if (!gate.ok) {
-    document.getElementById("status").textContent = gate.msg;
-    if (!isLoggedIn()) showLogin();
+// ==================== 新版：查估值 ====================
+// 直接跳转到估值页面
+function onQueryClick() {
+  const code = normalizeCode(
+    document.getElementById("codeInput").value ||
+    document.getElementById("val-query").value ||
+    currentCode
+  );
+
+  if (code) {
+    document.getElementById("codeInput").value = code;
+    document.getElementById("val-query").value = code;
+    currentCode = code;
+    switchValMarket(detectMarket(code), false);
+    // 如果希望点查估值后立刻查询，取消下面两行注释
+    // loadData(code);
+    // doValLookup();
+  }
+
+  // 手机端直接切到估值面板
+  if (window.matchMedia("(max-width: 960px)").matches) {
+    switchMobileTab("val");
+  }
+}
+
+// ==================== 新版：添自选 ====================
+function onAddClick() {
+  // 1. 未登录
+  if (!isLoggedIn()) {
+    document.getElementById("status").textContent = "请先登录后再操作自选";
+    showLogin();
     return;
   }
+
+  // 2. 已登录但非会员 → 提示 + 弹出支付弹窗
+  if (!isMember()) {
+    document.getElementById("status").textContent = "仅会员可管理自选，请开通会员";
+    if (typeof openPayModal === "function") {
+      openPayModal();          // 弹出支付弹窗
+    }
+    return;
+  }
+
+  // 3. 已登录且是会员
   const code = normalizeCode(document.getElementById("codeInput").value);
-  if (!code) {
-    document.getElementById("status").textContent = "请输入代码";
-    return;
+  if (code) {
+    if (watchlist.includes(code)) {
+      // 已存在，直接切到该股票
+      switchStock(code);
+    } else if (watchlist.length >= MAX_WATCH) {
+      document.getElementById("status").textContent = "自选最多" + MAX_WATCH + "只，请先删除";
+    } else {
+      // 添加成功
+      watchlist.unshift(code);
+      saveWatchlist();
+      document.getElementById("codeInput").value = "";
+      refreshWatchMeta();
+      renderWatchlist();
+      document.getElementById("status").textContent = "已添加 " + code + " 到自选";
+    }
   }
-  if (watchlist.includes(code)) {
-    document.getElementById("codeInput").value = "";
-    switchStock(code);
-    return;
+
+  // 手机端跳转到自选面板
+  if (window.matchMedia("(max-width: 960px)").matches) {
+    switchMobileTab("watch");
   }
-  watchlist.unshift(code);
-  saveWatchlist();
-  document.getElementById("codeInput").value = "";
-  switchStock(code);
-  refreshWatchMeta();
 }
 
 function removeStock(code) {
@@ -261,41 +302,6 @@ function switchStock(code) {
   if (vq) vq.value = code;
   loadData(code);
   doValLookup();
-}
-
-function onQueryClick() {
-  const code = normalizeCode(
-    document.getElementById("codeInput").value ||
-      document.getElementById("val-query").value ||
-      currentCode
-  );
-  if (!code) {
-    document.getElementById("status").textContent = "请输入股票代码";
-    return;
-  }
-  if (watchlist.includes(code)) {
-    document.getElementById("codeInput").value = code;
-    switchStock(code);
-    if (window.matchMedia("(max-width: 960px)").matches) switchMobileTab("chart");
-    return;
-  }
-  const gate = canAddWatch();
-  if (!gate.ok) {
-    document.getElementById("status").textContent = gate.msg;
-    document.getElementById("codeInput").value = code;
-    currentCode = code;
-    loadData(code);
-    doValLookup();
-    if (!isLoggedIn()) showLogin();
-    if (window.matchMedia("(max-width: 960px)").matches) switchMobileTab("chart");
-    return;
-  }
-  watchlist.unshift(code);
-  saveWatchlist();
-  document.getElementById("codeInput").value = code;
-  switchStock(code);
-  refreshWatchMeta();
-  if (window.matchMedia("(max-width: 960px)").matches) switchMobileTab("chart");
 }
 
 function resizeCharts() {
@@ -564,21 +570,6 @@ async function loadData(code) {
     dSeries.setData(ind.kdj.d);
     jSeries.setData(ind.kdj.j);
 
-  
-      
-          
-    
- //   status.textContent =
- //     (data.name || code) +
-  //    "  现价:" +
-  //    last.close +
-   //   "  涨跌:" +
-   //   (chg ||
-    //      (((last.close - prev.close) / prev.close) * 100).toFixed(2)) +
-    //    "%";
-
-
-
 const changeVal = parseFloat(
   chg || (((last.close - prev.close) / prev.close) * 100).toFixed(2)
 );
@@ -588,8 +579,6 @@ const changeText = (changeVal > 0 ? "+" : "") + changeVal.toFixed(2) + "%";
 status.innerHTML =
   `<b>${data.name || code}</b> &nbsp; 现价:<b>${last.close}</b> &nbsp; ` +
   `涨跌:<span class="${changeClass}">${changeText}</span>`;
-    
-
     
     const signals = generateSignals(klines, ind);
     signalsDiv.textContent = signals.length
@@ -607,8 +596,6 @@ status.innerHTML =
     signalsDiv.textContent = "请检查网络或云函数";
   }
 }
-
-
 
 function generateSignals(klines, ind) {
   const signals = [];
@@ -670,10 +657,6 @@ function generateSignals(klines, ind) {
 
   return signals;
 }
-
-
-
-
 
 function calculateIndicators(klines) {
   const ma = {};
