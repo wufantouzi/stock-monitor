@@ -5,8 +5,6 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <title>WuFan 量化估值查询</title>
 
-  
-
   <script src="lightweight-charts.standalone.production.js"></script>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -71,8 +69,6 @@
       background: #2962ff;
       border: none;
       white-space: nowrap;
-      padding-left: 10px;
-      padding-right: 10px;
     }
     button:hover { background: #1e4bd8; }
     button.gold {
@@ -121,7 +117,7 @@
       flex-shrink: 0;
     }
 
-    /* ===== 估值面板优化样式 ===== */
+    /* ===== 估值面板 ===== */
     .panel-val-body {
       flex: 1;
       overflow-y: auto;
@@ -218,12 +214,12 @@
 
     .account-actions {
       display: flex;
-      gap: 10px;
+      gap: 12px;
     }
 
     .account-actions button {
       flex: 1;
-      min-height: 38px;
+      min-height: 40px;
       font-size: 14px;
     }
 
@@ -291,7 +287,7 @@
     }
     .mobile-tabs button {
       flex: 1; border-radius: 0; background: transparent; color: #888;
-      padding: 12px 8px; font-size: 13px; min-height: 48px;
+      padding: 12px 8px; font 13px; min-height: 48px;
     }
     .mobile-tabs button.active { color: #f0d48a; background: #222; }
 
@@ -357,7 +353,7 @@
       .panel-val, .panel-watch, .panel-chart {
         width: 100%; min-width: 0; border: none; display: none; flex: 1; min-height: 0;
       }
-      .panel-chart.m-show, .panel-val.m-show, .panel-watch.m-show { display: flex; }
+      .panel--chart.m-show, .panel-val.m-show, .panel-watch.m-show { display: flex; }
       .mobile-tabs { display: flex; }
 
       #btnRefresh {
@@ -419,10 +415,10 @@
 
         <div class="val-tip">
           <p><strong>估价系统简介</strong></p>
-          <p>1】可查询5000+只A股 + 3500+只美股估价（AI提取财务数据，多模型计算）。</p>
-          <p>2】模型经作者8年实践，适合价投组合参考。</p>
-          <p>3】开通会员可点击上方按钮，或微信：TrustFan2 / QQ：755407305</p>
-          <p>4】结果仅供参考，盈亏自负。</p>
+          <p>1】可查询5000多支A股+3500多支美股的估价（Ai提取财务数据，多模型计算）。</p>
+          <p>2】模型经作者8年实践，适合构建价投组合时参考，可节省计算估价时间成本。</p>
+          <p>3】开通会员可点上方按钮，或添加QQ:755407305　微信：TrustFan2</p>
+          <p>4】查询结果仅供参考，盈亏自负。望知晓！！</p>
         </div>
 
       </div>
