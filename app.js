@@ -646,8 +646,8 @@ function generateSignals(klines, ind) {
 
   // KDJ 多空（K 与 J 比较）
   if (lastK != null && lastJ != null) {
-    if (lastK > lastJ) signals.push("kdj多头");
-    else if (lastK < lastJ) signals.push("kdj空头");
+    if (lastJ > lastK) signals.push("kdj多头");
+    else if (lastJ < lastK) signals.push("kdj空头");
   }
 
   // ========== 新增：均线信号 ==========
