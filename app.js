@@ -16,6 +16,7 @@ let valMarket = "us";
 let valUser = null;
 let syncing = false;
 
+
 window.onload = () => {
   document.getElementById("btnAdd").onclick = onAddClick;          // 新逻辑
   document.getElementById("btnQuery").onclick = onQueryClick;      // 新逻辑
