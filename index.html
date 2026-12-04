@@ -5,7 +5,6 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <title>WuFan 量化估值查询</title>
 
-  
   <script src="lightweight-charts.standalone.production.js"></script>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -18,8 +17,7 @@
       -webkit-tap-highlight-color: transparent;
     }
 
-    
-    /* ========== 顶部 Header 新布局 ========== */
+    /* ========== 顶部 Header ========== */
     .header {
       background: #1a1a1a;
       border-bottom: 1px solid #333;
@@ -36,7 +34,7 @@
       line-height: 1.3;
     }
 
-    /* 第一行：输入框 + 添加自选 + 查询估值 */
+    /* 第一行：输入框 + 添自选 + 刷新K线 */
     .header-row1 {
       display: flex;
       gap: 8px;
@@ -49,7 +47,7 @@
       max-width: 240px;
     }
 
-    /* 第二行：刷新 + 登录 + 状态信息 */
+    /* 第二行：登录 + 状态信息 */
     .header-row2 {
       display: flex;
       gap: 8px;
@@ -117,7 +115,7 @@
     .market-switch { display: flex; gap: 8px; margin-bottom: 12px; }
     .market-btn {
       flex: none;
-      width: 80px;                 /* 缩短到大约原来一半 */
+      width: 80px;
       padding: 8px 0;
       border-radius: 20px;
       border: 1px solid #444;
@@ -211,50 +209,48 @@
     .login-row input { flex: 1; }
     #login-msg { font-size: 12px; color: #aaa; min-height: 18px; }
 
-  /* 支付弹窗样式 */
-#payModal {
-  display: none;
-  position: fixed;
-  top: 0; left: 0;
-  width: 100%; height: 100%;
-  background: rgba(0,0,0,0.78);
-  z-index: 9999;
-  justify-content: center;
-  align-items: center;
-  padding: 16px;
-}
-.pay-card {
-  background: #1a1a1a;
-  width: 100%;
-  max-width: 380px;
-  border-radius: 14px;
-  padding: 28px 20px 24px;
-  position: relative;
-  box-shadow: 0 10px 40px rgba(0,0,0,0.5);
-  text-align: center;
-  border: 1px solid #333;
-}
-.pay-card h2 {
-  margin: 0 0 6px 0;
-  font-size: 20px;
-  color: #f0d48a;
-}
-.pay-card .close-btn {
-  position: absolute;
-  right: 14px;
-  top: 10px;
-  font-size: 28px;
-  cursor: pointer;
-  color: #888;
-  line-height: 1;
-}
-.pay-card .close-btn:hover {
-  color: #fff;
-}
+    /* 支付弹窗样式 */
+    #payModal {
+      display: none;
+      position: fixed;
+      top: 0; left: 0;
+      width: 100%; height: 100%;
+      background: rgba(0,0,0,0.78);
+      z-index: 9999;
+      justify-content: center;
+      align-items: center;
+      padding: 16px;
+    }
+    .pay-card {
+      background: #1a1a1a;
+      width: 100%;
+      max-width: 380px;
+      border-radius: 14px;
+      padding: 28px 20px 24px;
+      position: relative;
+      box-shadow: 0 10px 40px rgba(0,0,0,0.5);
+      text-align: center;
+      border: 1px solid #333;
+    }
+    .pay-card h2 {
+      margin: 0 0 6px 0;
+      font-size: 20px;
+      color: #f0d48a;
+    }
+    .pay-card .close-btn {
+      position: absolute;
+      right: 14px;
+      top: 10px;
+      font-size: 28px;
+      cursor: pointer;
+      color: #888;
+      line-height: 1;
+    }
+    .pay-card .close-btn:hover {
+      color: #fff;
+    }
 
-
-
-    
+    /* 手机端隐藏刷新K线按钮的默认规则，由JS控制显示 */
     @media (max-width: 960px) {
       .header-title { font-size: 18px; }
       .header-row1 input { max-width: none; }
@@ -264,6 +260,14 @@
       }
       .panel-chart.m-show, .panel-val.m-show, .panel-watch.m-show { display: flex; }
       .mobile-tabs { display: flex; }
+
+      /* 手机端默认隐藏刷新K线，只在行情页显示 */
+      #btnRefresh {
+        display: none;
+      }
+      #btnRefresh.show-on-chart {
+        display: inline-block;
+      }
     }
   </style>
 </head>
@@ -271,16 +275,15 @@
   <div class="header">
     <div class="header-title">WuFan 量化估值查询</div>
 
-    <!-- 第一行：输入 + 添加自选 + 查询估值 -->
+    <!-- 第一行：输入 + 添自选 + 刷新K线 -->
     <div class="header-row1">
       <input id="codeInput" placeholder="A股6位 / 美股代码" />
       <button type="button" id="btnAdd">添自选</button>
-      <button type="button" id="btnQuery" class="gold">查估值</button>
+      <button type="button" id="btnRefresh" class="gold">刷新K线</button>
     </div>
 
-    <!-- 第二行：刷新 + 登录 + 状态 -->
+    <!-- 第二行：登录 + 状态 -->
     <div class="header-row2">
-      <button type="button" id="btnRefresh">刷新</button>
       <button type="button" id="btnLoginTop">登录</button>
       <button type="button" class="ghost" id="btnLogout">退出登录</button>
       <span id="member-status">未登录</span>
@@ -325,7 +328,6 @@
     </div>
 
     <div class="panel-chart m-show" id="panelChart">
-      <!-- 信号提示框移到这里（K线区域最上方） -->
       <div id="signals">暂无明显信号</div>
       <div id="main-chart"></div>
       <div id="volume-chart"></div>
@@ -363,42 +365,28 @@
     </div>
   </div>
 
-
-
-<!-- 支付弹窗 -->
-<div id="payModal">
-  <div class="pay-card">
-    <span class="close-btn" onclick="closePayModal()">&times;</span>
-  
-    <h2>扫码开通会员</h2>
-    <div style="margin-bottom:12px;">
-      <img src="./wechat-pay.jpg" 
-           alt="微信收款码" 
-           style="width: 240px; 
-                  height: 240px; 
-                  border-radius: 8px; 
-                  border: 1px solid #444;
-                  image-rendering: -webkit-optimize-contrast;
-                  image-rendering: crisp-edges;
-                  background: #fff;">
+  <!-- 支付弹窗 -->
+  <div id="payModal">
+    <div class="pay-card">
+      <span class="close-btn" onclick="closePayModal()">&times;</span>
+      <h2>扫码开通会员</h2>
+      <div style="margin-bottom:12px;">
+        <img src="./wechat-pay.jpg" 
+             alt="微信收款码" 
+             style="width: 240px; 
+                    height: 240px; 
+                    border-radius: 8px; 
+                    border: 1px solid #444;
+                    image-rendering: -webkit-optimize-contrast;">
+      </div>
+      <p style="font-size:13px; color:#aaa; line-height:1.5;">
+        扫码选开通哪个VIP，填信息：电话及贵姓，付款即可<br>
+        开通成功后，客服会发短信到您手机<br>
+        若短信未收到，请微信：TrustFan2 或 QQ：755407305
+      </p>
     </div>
-    <p style="margin:4px 0 1px 0; font-size:13px; color:#dc2626; font-weight:600;">
-      扫码选开通哪个VIP，填信息：电话及贵姓，付款即可
-    </p>
-    <p style="margin:2px 0 1px 0; font-size:13px; color:#dc2626; font-weight:600;">
-      开通成功后，客服会发短信到您手机
-    </p>
-    <p style="margin:2px 0 0 0; font-size:12px; color:#888;">
-      若短信未收到，请微信：TrustFan2 或 QQ：755407305
-    </p>
-
   </div>
-</div>
 
-
-
-  
-  
   <script src="app.js"></script>
   <script>
     function openPayModal() {
