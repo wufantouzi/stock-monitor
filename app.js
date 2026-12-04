@@ -16,7 +16,6 @@ let valMarket = "us";
 let valUser = null;
 let syncing = false;
 
-
 window.onload = () => {
   document.getElementById("btnAdd").onclick = onAddClick;
   document.getElementById("btnRefresh").onclick = () => loadData(currentCode);
@@ -59,7 +58,7 @@ window.onload = () => {
   loadData(currentCode);
   refreshWatchMeta();
 
-  // 手机端默认在估值页，隐藏刷新K线
+  // 手机端默认在估值页
   if (window.matchMedia("(max-width: 960px)").matches) {
     switchMobileTab("val");
   }
@@ -100,6 +99,14 @@ function switchMobileTab(tab) {
       btnRefresh.classList.add("show-on-chart");
     } else {
       btnRefresh.classList.remove("show-on-chart");
+    }
+  }
+
+  // 手机端离开行情页时，如果是加载失败提示则清空
+  if (window.matchMedia("(max-width: 960px)").matches && tab !== "chart") {
+    const st = document.getElementById("status");
+    if (st && st.textContent.startsWith("加载失败")) {
+      st.textContent = "";
     }
   }
 
@@ -580,7 +587,21 @@ async function loadData(code) {
     resizeCharts();
   } catch (err) {
     console.error(err);
-    status.textContent = "加载失败：" + err.message;
+    const errMsg = "加载失败：" + err.message;
+
+    // 手机端只在行情页显示错误提示
+    if (window.matchMedia("(max-width: 960px)").matches) {
+      const isChartPage = document.getElementById("panelChart").classList.contains("m-show");
+      if (isChartPage) {
+        status.textContent = errMsg;
+      } else {
+        status.textContent = "";
+      }
+    } else {
+      // 网页端正常显示
+      status.textContent = errMsg;
+    }
+
     signalsDiv.textContent = "请检查网络或云函数";
   }
 }
