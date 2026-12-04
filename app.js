@@ -656,15 +656,15 @@ function generateSignals(klines, ind) {
   if (ma5 != null && ma10 != null && ma30 != null) {
     // 1) 5 > 10 > 30  → 多头
     if (ma5 > ma10 && ma10 > ma30) {
-      signals.push("多头");
+      signals.push("均线多头");
     }
     // 2) 5 < 10 > 30  → 短空头
     else if (ma5 < ma10 && ma10 > ma30) {
-      signals.push("短空头");
+      signals.push("均线短空头");
     }
     // 3) 5 < 10 < 30  → 压制空
     else if (ma5 < ma10 && ma10 < ma30) {
-      signals.push("压制空");
+      signals.push("均线压制空");
     }
   }
 
