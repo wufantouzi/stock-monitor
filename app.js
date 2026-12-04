@@ -16,8 +16,6 @@ let valMarket = "us";
 let valUser = null;
 let syncing = false;
 
-
-
 window.onload = () => {
   document.getElementById("btnAdd").onclick = onAddClick;
   document.getElementById("btnRefresh").onclick = () => loadData(currentCode);
