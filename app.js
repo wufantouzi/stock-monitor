@@ -607,6 +607,7 @@ status.innerHTML =
   }
 }
 
+
 function generateSignals(klines, ind) {
   const signals = [];
   if (klines.length < 30) return signals;
@@ -620,16 +621,27 @@ function generateSignals(klines, ind) {
   const lastMid = ind.boll.mid[ind.boll.mid.length - 1]?.value;
   const lastUp = ind.boll.up[ind.boll.up.length - 1]?.value;
   const lastLow = ind.boll.low[ind.boll.low.length - 1]?.value;
-  
+
+  // BOLL 信号
   if (last.close >= lastUp) signals.push("触及BOLL上轨");
   if (last.close <= lastLow) signals.push("触及BOLL下轨");
   if (prev.close < lastMid && last.close > lastMid) signals.push("突破BOLL中轨");
+
+  // KDJ 交叉信号
   if (prevK < prevD && lastK > lastD) signals.push("KDJ金叉");
   if (prevK > prevD && lastK < lastD) signals.push("KDJ死叉");
   if (lastJ > 100) signals.push("KDJ超买");
   if (lastJ < 0) signals.push("KDJ超卖");
+
+  // 新增：KDJ 多空信号（K 与 J 比较）
+  if (lastK != null && lastJ != null) {
+    if (lastK > lastJ) signals.push("kdj多头");
+    else if (lastK < lastJ) signals.push("kdj空头");
+  }
+
   return signals;
 }
+
 
 function calculateIndicators(klines) {
   const ma = {};
