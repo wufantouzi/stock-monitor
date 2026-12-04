@@ -52,7 +52,7 @@ window.onload = () => {
   } catch (e) {
     console.error("图表初始化失败", e);
     document.getElementById("status").textContent =
-      "图表库加载失败，请刷新或检查网络/本地JS";
+      "图表库加载失败，请点刷新或检查网络/本地JS";
   }
 
   loadData(currentCode);
