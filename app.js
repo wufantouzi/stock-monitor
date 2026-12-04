@@ -612,36 +612,65 @@ status.innerHTML =
 function generateSignals(klines, ind) {
   const signals = [];
   if (klines.length < 30) return signals;
+
   const last = klines[klines.length - 1];
   const prev = klines[klines.length - 2];
+
+  // KDJ 最新值
   const lastK = ind.kdj.k[ind.kdj.k.length - 1]?.value;
   const prevK = ind.kdj.k[ind.kdj.k.length - 2]?.value;
   const lastD = ind.kdj.d[ind.kdj.d.length - 1]?.value;
   const prevD = ind.kdj.d[ind.kdj.d.length - 2]?.value;
   const lastJ = ind.kdj.j[ind.kdj.j.length - 1]?.value;
+
+  // BOLL 最新值
   const lastMid = ind.boll.mid[ind.boll.mid.length - 1]?.value;
-  const lastUp = ind.boll.up[ind.boll.up.length - 1]?.value;
+  const lastUp  = ind.boll.up[ind.boll.up.length - 1]?.value;
   const lastLow = ind.boll.low[ind.boll.low.length - 1]?.value;
 
-  // BOLL 信号
+  // 均线最新值（MA5 / MA10 / MA30）
+  const ma5  = ind.ma[5]?.[ind.ma[5].length - 1]?.value;
+  const ma10 = ind.ma[10]?.[ind.ma[10].length - 1]?.value;
+  const ma30 = ind.ma[30]?.[ind.ma[30].length - 1]?.value;
+
+  // ========== BOLL 信号 ==========
   if (last.close >= lastUp) signals.push("触及BOLL上轨");
   if (last.close <= lastLow) signals.push("触及BOLL下轨");
   if (prev.close < lastMid && last.close > lastMid) signals.push("突破BOLL中轨");
 
-  // KDJ 交叉信号
+  // ========== KDJ 信号 ==========
   if (prevK < prevD && lastK > lastD) signals.push("KDJ金叉");
   if (prevK > prevD && lastK < lastD) signals.push("KDJ死叉");
   if (lastJ > 100) signals.push("KDJ超买");
   if (lastJ < 0) signals.push("KDJ超卖");
 
-  // 新增：KDJ 多空信号（K 与 J 比较）
+  // KDJ 多空（K 与 J 比较）
   if (lastK != null && lastJ != null) {
     if (lastK > lastJ) signals.push("kdj多头");
     else if (lastK < lastJ) signals.push("kdj空头");
   }
 
+  // ========== 新增：均线信号 ==========
+  if (ma5 != null && ma10 != null && ma30 != null) {
+    // 1) 5 > 10 > 30  → 多头
+    if (ma5 > ma10 && ma10 > ma30) {
+      signals.push("多头");
+    }
+    // 2) 5 < 10 > 30  → 短空头
+    else if (ma5 < ma10 && ma10 > ma30) {
+      signals.push("短空头");
+    }
+    // 3) 5 < 10 < 30  → 压制空
+    else if (ma5 < ma10 && ma10 < ma30) {
+      signals.push("压制空");
+    }
+  }
+
   return signals;
 }
+
+
+
 
 
 function calculateIndicators(klines) {
