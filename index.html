@@ -1,3 +1,4 @@
+```html
 <!DOCTYPE html>
 <html lang="zh-CN">
 <head>
@@ -5,7 +6,6 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <title>WuFan 量化估值查询</title>
 
-  
   <script src="lightweight-charts.standalone.production.js"></script>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -155,7 +155,7 @@
     .search-row {
       display: flex;
       gap: 8px;
-      margin-bottom: 6px;
+      margin-bottom: 0;
     }
 
     .search-row input {
@@ -167,7 +167,7 @@
       font-size: 12px;
       color: #aaa;
       min-height: 0;
-      margin-bottom: 4px;
+      margin-bottom: 0;
     }
 
     #val-result, #val-paywall {
@@ -194,9 +194,9 @@
     .val-cell .k { font-size: 11px; color: #888; }
     .val-cell .v { font-size: 14px; font-weight: 600; margin-top: 2px; word-break: break-all; }
 
-    /* 账户区 —— 重点优化了间距 */
+    /* 账户区 —— 间距与上方切换按钮保持一致（12px） */
     .account-bar {
-      margin-top: 8px;
+      margin-top: 12px;
       padding: 12px;
       background: #1a1a1a;
       border: 1px solid #333;
@@ -497,3 +497,4 @@
   </script>
 </body>
 </html>
+```
