@@ -608,6 +608,7 @@ status.innerHTML =
 }
 
 
+
 function generateSignals(klines, ind) {
   const signals = [];
   if (klines.length < 30) return signals;
