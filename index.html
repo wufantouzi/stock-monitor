@@ -5,7 +5,6 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <title>WuFan 量化估值查询</title>
 
-  
   <script src="lightweight-charts.standalone.production.js"></script>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -35,20 +34,21 @@
       line-height: 1.3;
     }
 
-    /* 第一行：输入框 + 添自选 + 刷新K线 */
+    /* 第一行：输入框 + 添自选 + 刷新K线 + 登录 */
     .header-row1 {
       display: flex;
-      gap: 8px;
+      gap: 6px;
       align-items: center;
       margin-bottom: 8px;
+      flex-wrap: wrap;
     }
     .header-row1 input {
       flex: 1;
       min-width: 0;
-      max-width: 240px;
+      max-width: 200px;
     }
 
-    /* 第二行：登录 + 状态信息 */
+    /* 第二行：状态信息 */
     .header-row2 {
       display: flex;
       gap: 8px;
@@ -56,21 +56,29 @@
       flex-wrap: wrap;
       font-size: 13px;
     }
-    .header-row2 button {
-      padding: 6px 12px;
-      min-height: 32px;
-      font-size: 13px;
-    }
 
     input, button {
-      padding: 8px 12px; border-radius: 6px; border: 1px solid #444;
-      background: #222; color: #fff; font-size: 14px; min-height: 36px;
+      padding: 7px 10px;
+      border-radius: 6px;
+      border: 1px solid #444;
+      background: #222;
+      color: #fff;
+      font-size: 13px;
+      min-height: 34px;
     }
-    button { cursor: pointer; background: #2962ff; border: none; white-space: nowrap; }
+    button {
+      cursor: pointer;
+      background: #2962ff;
+      border: none;
+      white-space: nowrap;
+      padding-left: 10px;
+      padding-right: 10px;
+    }
     button:hover { background: #1e4bd8; }
     button.gold {
       background: linear-gradient(180deg, #f0d48a, #c9a14a);
-      color: #1a1406; font-weight: 600;
+      color: #1a1406;
+      font-weight: 600;
     }
     button.ghost { background: #444; color: #eee; }
     #btnLogout, #btnLogoutVal { display: none; }
@@ -251,7 +259,7 @@
       color: #fff;
     }
 
-    /* 手机端隐藏刷新K线按钮的默认规则，由JS控制显示 */
+    /* 手机端适配 */
     @media (max-width: 960px) {
       .header-title { font-size: 18px; }
       .header-row1 input { max-width: none; }
@@ -276,20 +284,17 @@
   <div class="header">
     <div class="header-title">WuFan 量化估值查询</div>
 
-    <!-- 第一行：输入 + 添自选 + 刷新K线 -->
+    <!-- 第一行：输入 + 添自选 + 刷新K线 + 登录 -->
     <div class="header-row1">
       <input id="codeInput" placeholder="A股6位 / 美股代码" />
       <button type="button" id="btnAdd">添自选</button>
-      
-   <!--    <button type="button" id="btnRefresh" class="gold">刷新K线</button>  -->
-
       <button type="button" id="btnRefresh">刷新K线</button>
-    </div>
-
-    <!-- 第二行：登录 + 状态 -->
-    <div class="header-row2">
       <button type="button" id="btnLoginTop">登录</button>
       <button type="button" class="ghost" id="btnLogout">退出登录</button>
+    </div>
+
+    <!-- 第二行：状态信息 -->
+    <div class="header-row2">
       <span id="member-status">未登录</span>
       <span id="status">准备就绪</span>
     </div>
