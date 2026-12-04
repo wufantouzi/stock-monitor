@@ -16,10 +16,8 @@ let valMarket = "us";
 let valUser = null;
 let syncing = false;
 
-
 window.onload = () => {
-  document.getElementById("btnAdd").onclick = onAddClick;          // 新逻辑
-  document.getElementById("btnQuery").onclick = onQueryClick;      // 新逻辑
+  document.getElementById("btnAdd").onclick = onAddClick;
   document.getElementById("btnRefresh").onclick = () => loadData(currentCode);
   document.getElementById("btnLoginTop").onclick = showLogin;
   document.getElementById("btnLoginVal").onclick = showLogin;
@@ -33,7 +31,7 @@ window.onload = () => {
   document.getElementById("btnHideLogin").onclick = hideLogin;
 
   document.getElementById("codeInput").addEventListener("keydown", (e) => {
-    if (e.key === "Enter") onQueryClick();
+    if (e.key === "Enter") onAddClick();
   });
   document.getElementById("val-query").addEventListener("keydown", (e) => {
     if (e.key === "Enter") doValLookup();
@@ -59,8 +57,11 @@ window.onload = () => {
 
   loadData(currentCode);
   refreshWatchMeta();
- 
-  if (window.matchMedia("(max-width: 960px)").matches) switchMobileTab("val"); 
+
+  // 手机端默认在估值页，隐藏刷新K线
+  if (window.matchMedia("(max-width: 960px)").matches) {
+    switchMobileTab("val");
+  }
 };
 
 function isLoggedIn() {
@@ -86,9 +87,21 @@ function switchMobileTab(tab) {
   if (tab === "val") document.getElementById("panelVal").classList.add("m-show");
   else if (tab === "watch") document.getElementById("panelWatch").classList.add("m-show");
   else document.getElementById("panelChart").classList.add("m-show");
+
   document.querySelectorAll("#mobileTabs button").forEach((b) => {
     b.classList.toggle("active", b.dataset.tab === tab);
   });
+
+  // 手机端控制「刷新K线」按钮：只在行情页显示
+  const btnRefresh = document.getElementById("btnRefresh");
+  if (btnRefresh && window.matchMedia("(max-width: 960px)").matches) {
+    if (tab === "chart") {
+      btnRefresh.classList.add("show-on-chart");
+    } else {
+      btnRefresh.classList.remove("show-on-chart");
+    }
+  }
+
   if (tab === "chart") setTimeout(resizeCharts, 50);
 }
 
@@ -212,32 +225,7 @@ async function refreshWatchMeta() {
   renderWatchlist();
 }
 
-// ==================== 新版：查估值 ====================
-// 直接跳转到估值页面
-function onQueryClick() {
-  const code = normalizeCode(
-    document.getElementById("codeInput").value ||
-    document.getElementById("val-query").value ||
-    currentCode
-  );
-
-  if (code) {
-    document.getElementById("codeInput").value = code;
-    document.getElementById("val-query").value = code;
-    currentCode = code;
-    switchValMarket(detectMarket(code), false);
-    // 如果希望点查估值后立刻查询，取消下面两行注释
-    // loadData(code);
-    // doValLookup();
-  }
-
-  // 手机端直接切到估值面板
-  if (window.matchMedia("(max-width: 960px)").matches) {
-    switchMobileTab("val");
-  }
-}
-
-// ==================== 新版：添自选 ====================
+// ==================== 添自选 ====================
 function onAddClick() {
   // 1. 未登录
   if (!isLoggedIn()) {
@@ -250,7 +238,7 @@ function onAddClick() {
   if (!isMember()) {
     document.getElementById("status").textContent = "仅会员可管理自选，请开通会员";
     if (typeof openPayModal === "function") {
-      openPayModal();          // 弹出支付弹窗
+      openPayModal();
     }
     return;
   }
@@ -259,12 +247,10 @@ function onAddClick() {
   const code = normalizeCode(document.getElementById("codeInput").value);
   if (code) {
     if (watchlist.includes(code)) {
-      // 已存在，直接切到该股票
       switchStock(code);
     } else if (watchlist.length >= MAX_WATCH) {
       document.getElementById("status").textContent = "自选最多" + MAX_WATCH + "只，请先删除";
     } else {
-      // 添加成功
       watchlist.unshift(code);
       saveWatchlist();
       document.getElementById("codeInput").value = "";
@@ -571,16 +557,16 @@ async function loadData(code) {
     dSeries.setData(ind.kdj.d);
     jSeries.setData(ind.kdj.j);
 
-const changeVal = parseFloat(
-  chg || (((last.close - prev.close) / prev.close) * 100).toFixed(2)
-);
-const changeClass = changeVal > 0 ? "up" : changeVal < 0 ? "down" : "flat";
-const changeText = (changeVal > 0 ? "+" : "") + changeVal.toFixed(2) + "%";
+    const changeVal = parseFloat(
+      chg || (((last.close - prev.close) / prev.close) * 100).toFixed(2)
+    );
+    const changeClass = changeVal > 0 ? "up" : changeVal < 0 ? "down" : "flat";
+    const changeText = (changeVal > 0 ? "+" : "") + changeVal.toFixed(2) + "%";
 
-status.innerHTML =
-  `<b>${data.name || code}</b> &nbsp; 现价:<b>${last.close}</b> &nbsp; ` +
-  `涨跌:<span class="${changeClass}">${changeText}</span>`;
-    
+    status.innerHTML =
+      `<b>${data.name || code}</b> &nbsp; 现价:<b>${last.close}</b> &nbsp; ` +
+      `涨跌:<span class="${changeClass}">${changeText}</span>`;
+
     const signals = generateSignals(klines, ind);
     signalsDiv.textContent = signals.length
       ? "【信号】" + signals.join(" | ")
@@ -605,54 +591,40 @@ function generateSignals(klines, ind) {
   const last = klines[klines.length - 1];
   const prev = klines[klines.length - 2];
 
-  // KDJ 最新值
   const lastK = ind.kdj.k[ind.kdj.k.length - 1]?.value;
   const prevK = ind.kdj.k[ind.kdj.k.length - 2]?.value;
   const lastD = ind.kdj.d[ind.kdj.d.length - 1]?.value;
   const prevD = ind.kdj.d[ind.kdj.d.length - 2]?.value;
   const lastJ = ind.kdj.j[ind.kdj.j.length - 1]?.value;
 
-  // BOLL 最新值
   const lastMid = ind.boll.mid[ind.boll.mid.length - 1]?.value;
   const lastUp  = ind.boll.up[ind.boll.up.length - 1]?.value;
   const lastLow = ind.boll.low[ind.boll.low.length - 1]?.value;
 
-  // 均线最新值（MA5 / MA10 / MA30）
   const ma5  = ind.ma[5]?.[ind.ma[5].length - 1]?.value;
   const ma10 = ind.ma[10]?.[ind.ma[10].length - 1]?.value;
   const ma30 = ind.ma[30]?.[ind.ma[30].length - 1]?.value;
 
-  // ========== BOLL 信号 ==========
   if (last.close >= lastUp) signals.push("触及BOLL上轨");
   if (last.close <= lastLow) signals.push("触及BOLL下轨");
   if (prev.close < lastMid && last.close > lastMid) signals.push("突破BOLL中轨");
 
-  
-  // ========== KDJ 信号 ==========
   if (prevK < prevD && lastK > lastD) signals.push("KDJ金叉");
   if (prevK > prevD && lastK < lastD) signals.push("KDJ死叉");
   if (lastJ > 100) signals.push("KDJ超买");
   if (lastJ < 0) signals.push("KDJ超卖");
 
-  // KDJ 多空（K 与 J 比较）
   if (lastK != null && lastJ != null) {
     if (lastJ > lastD) signals.push("kdj多头");
     else if (lastJ < lastD) signals.push("kdj空头");
   }
 
-  
-  // ========== 新增：均线信号 ==========
   if (ma5 != null && ma10 != null && ma30 != null) {
-    // 1) 5 > 10 > 30  → 多头
     if (ma5 > ma10 && ma10 > ma30) {
       signals.push("均线多头");
-    }
-    // 2) 5 < 10 > 30  → 短空头
-    else if (ma5 < ma10 && ma10 > ma30) {
+    } else if (ma5 < ma10 && ma10 > ma30) {
       signals.push("均线短空头");
-    }
-    // 3) 5 < 10 < 30  → 压制空
-    else if (ma5 < ma10 && ma10 < ma30) {
+    } else if (ma5 < ma10 && ma10 < ma30) {
       signals.push("均线压制空");
     }
   }
@@ -796,7 +768,7 @@ function renderValAccount() {
 function logout() {
   valUser = null;
   localStorage.removeItem(SESSION_KEY);
-  watchlist = [...DEFAULT_WATCHLIST];     // 退出后恢复默认两只
+  watchlist = [...DEFAULT_WATCHLIST];
   currentCode = DEFAULT_US_CODE;
   saveWatchlist();
   renderValAccount();
