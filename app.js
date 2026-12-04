@@ -651,6 +651,7 @@ function generateSignals(klines, ind) {
     else if (lastJ < lastK) signals.push("kdj空头");
   }
 
+  
   // ========== 新增：均线信号 ==========
   if (ma5 != null && ma10 != null && ma30 != null) {
     // 1) 5 > 10 > 30  → 多头
