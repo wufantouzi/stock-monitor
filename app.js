@@ -1,7 +1,7 @@
 const API_BASE = "https://vango-member-hhjebqnncv.cn-hangzhou.fcapp.run";
 const DEFAULT_CODE = "600600";
 const DEFAULT_US_CODE = "AAPL";
-const DEFAULT_WATCHLIST = [DEFAULT_CODE, DEFAULT_US_CODE];  // 默认两只
+const DEFAULT_WATCHLIST = [DEFAULT_CODE, DEFAULT_US_CODE];
 const MAX_WATCH = 5;
 const SESSION_KEY = "vango-session";
 const PARAMS = { ma: [5, 10, 30], bollMid: 72, bollVar: 72, bollMult: 1.6, kdjN: 50 };
@@ -9,7 +9,7 @@ const PARAMS = { ma: [5, 10, 30], bollMid: 72, bollVar: 72, bollMult: 1.6, kdjN:
 let chart, volumeChart, kdjChart;
 let candleSeries, maSeries = {};
 let bollMid, bollUp, bollLow, volumeSeries, kSeries, dSeries, jSeries;
-let currentCode = DEFAULT_US_CODE;   // 默认显示 AAPL
+let currentCode = DEFAULT_US_CODE;
 let watchlist = [];
 let watchMeta = {};
 let valMarket = "us";
@@ -20,7 +20,6 @@ window.onload = () => {
   document.getElementById("btnAdd").onclick = onAddClick;
   document.getElementById("btnRefresh").onclick = () => loadData(currentCode);
   document.getElementById("btnLoginTop").onclick = showLogin;
-  document.getElementById("btnLoginVal").onclick = showLogin;
   document.getElementById("btnLogout").onclick = logout;
   document.getElementById("btnLogoutVal").onclick = logout;
   document.getElementById("btnValLookup").onclick = doValLookup;
@@ -51,14 +50,12 @@ window.onload = () => {
     initCharts();
   } catch (e) {
     console.error("图表初始化失败", e);
-    document.getElementById("status").textContent =
-      "图表库加载失败，请点刷新或检查网络/本地JS";
+    document.getElementById("status").textContent = "图表库加载失败，请刷新或检查网络/本地JS";
   }
 
   loadData(currentCode);
   refreshWatchMeta();
 
-  // 手机端默认在估值页
   if (window.matchMedia("(max-width: 960px)").matches) {
     switchMobileTab("val");
   }
@@ -71,13 +68,6 @@ function isMember() {
   if (!isLoggedIn()) return false;
   const level = String(valUser.level || "none").toLowerCase();
   return !!(level && level !== "none" && level !== "guest" && level !== "free");
-}
-function canAddWatch() {
-  if (!isLoggedIn()) return { ok: false, msg: "请先登录后再添加自选" };
-  if (!isMember()) return { ok: false, msg: "仅会员可添加自选（非会员仅默认2只）" };
-  if (watchlist.length >= MAX_WATCH)
-    return { ok: false, msg: "自选最多" + MAX_WATCH + "只，请先删除" };
-  return { ok: true };
 }
 
 function switchMobileTab(tab) {
@@ -92,7 +82,6 @@ function switchMobileTab(tab) {
     b.classList.toggle("active", b.dataset.tab === tab);
   });
 
-  // 手机端控制「刷新K线」按钮：只在行情页显示
   const btnRefresh = document.getElementById("btnRefresh");
   if (btnRefresh && window.matchMedia("(max-width: 960px)").matches) {
     if (tab === "chart") {
@@ -102,7 +91,6 @@ function switchMobileTab(tab) {
     }
   }
 
-  // 手机端离开行情页时，如果是加载失败提示则清空
   if (window.matchMedia("(max-width: 960px)").matches && tab !== "chart") {
     const st = document.getElementById("status");
     if (st && st.textContent.startsWith("加载失败")) {
@@ -129,17 +117,12 @@ function loadWatchlist() {
   } catch (e) {
     watchlist = [...DEFAULT_WATCHLIST];
   }
-
-  // 非会员也保留默认的两只
   if (!isMember()) {
     watchlist = [...DEFAULT_WATCHLIST];
-    if (!watchlist.includes(currentCode)) {
-      currentCode = DEFAULT_US_CODE;
-    }
+    if (!watchlist.includes(currentCode)) currentCode = DEFAULT_US_CODE;
     saveWatchlist();
     return;
   }
-
   if (watchlist.length > MAX_WATCH) {
     watchlist = watchlist.slice(0, MAX_WATCH);
     saveWatchlist();
@@ -161,8 +144,7 @@ function renderWatchlist() {
   watchlist.forEach((code) => {
     const meta = watchMeta[code] || {};
     const name = meta.name || "--";
-    let chgText = "--",
-      chgClass = "flat";
+    let chgText = "--", chgClass = "flat";
     if (meta.changePercent != null && meta.changePercent !== "") {
       const n = parseFloat(meta.changePercent);
       if (!isNaN(n)) {
@@ -206,14 +188,7 @@ async function refreshWatchMeta() {
   const tasks = watchlist.map(async (code) => {
     try {
       const market = detectMarket(code);
-      const url =
-        API_BASE +
-        "/kline?code=" +
-        encodeURIComponent(code) +
-        "&market=" +
-        market +
-        "&period=day&limit=5&t=" +
-        Date.now();
+      const url = API_BASE + "/kline?code=" + encodeURIComponent(code) + "&market=" + market + "&period=day&limit=5&t=" + Date.now();
       const res = await fetch(url, { cache: "no-store" });
       if (!res.ok) return;
       const data = await res.json();
@@ -221,8 +196,7 @@ async function refreshWatchMeta() {
       const last = data.klines[data.klines.length - 1];
       const prev = data.klines[data.klines.length - 2];
       let chg = last.changePercent;
-      if (chg == null && prev)
-        chg = (((+last.close - +prev.close) / +prev.close) * 100).toFixed(2);
+      if (chg == null && prev) chg = (((+last.close - +prev.close) / +prev.close) * 100).toFixed(2);
       watchMeta[code] = {
         name: data.name || code,
         changePercent: chg != null ? String(chg) : "",
@@ -233,25 +207,17 @@ async function refreshWatchMeta() {
   renderWatchlist();
 }
 
-// ==================== 添自选 ====================
 function onAddClick() {
-  // 1. 未登录
   if (!isLoggedIn()) {
     document.getElementById("status").textContent = "请先登录后再操作自选";
     showLogin();
     return;
   }
-
-  // 2. 已登录但非会员 → 提示 + 弹出支付弹窗
   if (!isMember()) {
     document.getElementById("status").textContent = "仅会员可管理自选，请开通会员";
-    if (typeof openPayModal === "function") {
-      openPayModal();
-    }
+    if (typeof openPayModal === "function") openPayModal();
     return;
   }
-
-  // 3. 已登录且是会员
   const code = normalizeCode(document.getElementById("codeInput").value);
   if (code) {
     if (watchlist.includes(code)) {
@@ -267,8 +233,6 @@ function onAddClick() {
       document.getElementById("status").textContent = "已添加 " + code + " 到自选";
     }
   }
-
-  // 手机端跳转到自选面板
   if (window.matchMedia("(max-width: 960px)").matches) {
     switchMobileTab("watch");
   }
@@ -304,142 +268,63 @@ function resizeCharts() {
   const v = document.getElementById("volume-chart");
   const k = document.getElementById("kdj-chart");
   if (m && chart) chart.applyOptions({ width: m.clientWidth, height: m.clientHeight });
-  if (v && volumeChart)
-    volumeChart.applyOptions({ width: v.clientWidth, height: v.clientHeight });
-  if (k && kdjChart)
-    kdjChart.applyOptions({ width: k.clientWidth, height: k.clientHeight });
+  if (v && volumeChart) volumeChart.applyOptions({ width: v.clientWidth, height: v.clientHeight });
+  if (k && kdjChart) kdjChart.applyOptions({ width: k.clientWidth, height: k.clientHeight });
 }
 
 function initCharts() {
-  if (typeof LightweightCharts === "undefined") {
-    throw new Error("LightweightCharts 未加载");
-  }
+  if (typeof LightweightCharts === "undefined") throw new Error("LightweightCharts 未加载");
 
   const gridOff = { vertLines: { visible: false }, horzLines: { visible: false } };
   const layout = { background: { color: "#0f0f0f" }, textColor: "#d1d4dc" };
   const interaction = {
-    handleScroll: {
-      mouseWheel: true,
-      pressedMouseMove: true,
-      horzTouchDrag: true,
-      vertTouchDrag: false,
-    },
-    handleScale: {
-      axisPressedMouseMove: { time: true, price: true },
-      mouseWheel: true,
-      pinch: true,
-    },
+    handleScroll: { mouseWheel: true, pressedMouseMove: true, horzTouchDrag: true, vertTouchDrag: false },
+    handleScale: { axisPressedMouseMove: { time: true, price: true }, mouseWheel: true, pinch: true },
   };
-  const timeScaleCommon = {
-    borderColor: "#333",
-    rightOffset: 28,
-    barSpacing: 7,
-    minBarSpacing: 2,
-    fixLeftEdge: false,
-    fixRightEdge: false,
-  };
-  const priceScaleCommon = {
-    borderColor: "#333",
-    visible: true,
-    scaleMargins: { top: 0.08, bottom: 0.08 },
-  };
+  const timeScaleCommon = { borderColor: "#333", rightOffset: 28, barSpacing: 7, minBarSpacing: 2, fixLeftEdge: false, fixRightEdge: false };
+  const priceScaleCommon = { borderColor: "#333", visible: true, scaleMargins: { top: 0.08, bottom: 0.08 } };
 
   chart = LightweightCharts.createChart(document.getElementById("main-chart"), {
-    layout,
-    grid: gridOff,
-    ...interaction,
+    layout, grid: gridOff, ...interaction,
     crosshair: { mode: LightweightCharts.CrosshairMode.Normal },
     rightPriceScale: priceScaleCommon,
     timeScale: { ...timeScaleCommon, timeVisible: true },
   });
 
   candleSeries = chart.addCandlestickSeries({
-    upColor: "#ef5350",
-    downColor: "#26a69a",
-    borderUpColor: "#ef5350",
-    borderDownColor: "#26a69a",
-    wickUpColor: "#ef5350",
-    wickDownColor: "#26a69a",
-    priceLineVisible: false,
-    lastValueVisible: true,
+    upColor: "#ef5350", downColor: "#26a69a",
+    borderUpColor: "#ef5350", borderDownColor: "#26a69a",
+    wickUpColor: "#ef5350", wickDownColor: "#26a69a",
+    priceLineVisible: false, lastValueVisible: true,
   });
 
   const maColors = ["#f5c542", "#2196f3", "#ab47bc"];
   PARAMS.ma.forEach((p, i) => {
     maSeries[p] = chart.addLineSeries({
-      color: maColors[i % 3],
-      lineWidth: 1,
-      title: "MA" + p,
-      lastValueVisible: true,
-      priceLineVisible: false,
+      color: maColors[i % 3], lineWidth: 1, title: "MA" + p,
+      lastValueVisible: true, priceLineVisible: false,
     });
   });
 
-  bollMid = chart.addLineSeries({
-    color: "#f5c542",
-    lineWidth: 2,
-    title: "BOLL中",
-    lastValueVisible: true,
-    priceLineVisible: false,
-  });
-  bollUp = chart.addLineSeries({
-    color: "#9e9e9e",
-    lineWidth: 1,
-    lineStyle: 2,
-    title: "BOLL上",
-    lastValueVisible: true,
-    priceLineVisible: false,
-  });
-  bollLow = chart.addLineSeries({
-    color: "#9e9e9e",
-    lineWidth: 1,
-    lineStyle: 2,
-    title: "BOLL下",
-    lastValueVisible: true,
-    priceLineVisible: false,
-  });
+  bollMid = chart.addLineSeries({ color: "#f5c542", lineWidth: 2, title: "BOLL中", lastValueVisible: true, priceLineVisible: false });
+  bollUp = chart.addLineSeries({ color: "#9e9e9e", lineWidth: 1, lineStyle: 2, title: "BOLL上", lastValueVisible: true, priceLineVisible: false });
+  bollLow = chart.addLineSeries({ color: "#9e9e9e", lineWidth: 1, lineStyle: 2, title: "BOLL下", lastValueVisible: true, priceLineVisible: false });
 
   volumeChart = LightweightCharts.createChart(document.getElementById("volume-chart"), {
-    layout,
-    grid: gridOff,
-    ...interaction,
+    layout, grid: gridOff, ...interaction,
     rightPriceScale: { ...priceScaleCommon, scaleMargins: { top: 0.1, bottom: 0 } },
     timeScale: { ...timeScaleCommon, visible: false },
   });
-  volumeSeries = volumeChart.addHistogramSeries({
-    priceFormat: { type: "volume" },
-    priceLineVisible: false,
-    lastValueVisible: true,
-  });
+  volumeSeries = volumeChart.addHistogramSeries({ priceFormat: { type: "volume" }, priceLineVisible: false, lastValueVisible: true });
 
   kdjChart = LightweightCharts.createChart(document.getElementById("kdj-chart"), {
-    layout,
-    grid: gridOff,
-    ...interaction,
+    layout, grid: gridOff, ...interaction,
     rightPriceScale: priceScaleCommon,
     timeScale: { ...timeScaleCommon, visible: false },
   });
-  kSeries = kdjChart.addLineSeries({
-    color: "#f5c542",
-    lineWidth: 1,
-    title: "K",
-    priceLineVisible: false,
-    lastValueVisible: true,
-  });
-  dSeries = kdjChart.addLineSeries({
-    color: "#2196f3",
-    lineWidth: 1,
-    title: "D",
-    priceLineVisible: false,
-    lastValueVisible: true,
-  });
-  jSeries = kdjChart.addLineSeries({
-    color: "#ef5350",
-    lineWidth: 1,
-    title: "J",
-    priceLineVisible: false,
-    lastValueVisible: true,
-  });
+  kSeries = kdjChart.addLineSeries({ color: "#f5c542", lineWidth: 1, title: "K", priceLineVisible: false, lastValueVisible: true });
+  dSeries = kdjChart.addLineSeries({ color: "#2196f3", lineWidth: 1, title: "D", priceLineVisible: false, lastValueVisible: true });
+  jSeries = kdjChart.addLineSeries({ color: "#ef5350", lineWidth: 1, title: "J", priceLineVisible: false, lastValueVisible: true });
 
   function syncFrom(source) {
     if (syncing) return;
@@ -448,14 +333,10 @@ function initCharts() {
     syncing = true;
     try {
       if (source !== chart) chart.timeScale().setVisibleLogicalRange(logicalRange);
-      if (source !== volumeChart)
-        volumeChart.timeScale().setVisibleLogicalRange(logicalRange);
+      if (source !== volumeChart) volumeChart.timeScale().setVisibleLogicalRange(logicalRange);
       if (source !== kdjChart) kdjChart.timeScale().setVisibleLogicalRange(logicalRange);
-    } catch (e) {
-    } finally {
-      setTimeout(() => {
-        syncing = false;
-      }, 0);
+    } catch (e) {} finally {
+      setTimeout(() => { syncing = false; }, 0);
     }
   }
 
@@ -475,16 +356,12 @@ function alignAllTimeScales() {
     chart.timeScale().applyOptions({ rightOffset: 28 });
     volumeChart.timeScale().applyOptions({ rightOffset: 28 });
     kdjChart.timeScale().applyOptions({ rightOffset: 28 });
-
     const lr = chart.timeScale().getVisibleLogicalRange();
     if (!lr) return;
-
     syncing = true;
     volumeChart.timeScale().setVisibleLogicalRange(lr);
     kdjChart.timeScale().setVisibleLogicalRange(lr);
-    setTimeout(() => {
-      syncing = false;
-    }, 0);
+    setTimeout(() => { syncing = false; }, 0);
   } catch (e) {
     syncing = false;
   }
@@ -510,14 +387,7 @@ async function loadData(code) {
   }
 
   try {
-    const url =
-      API_BASE +
-      "/kline?code=" +
-      encodeURIComponent(code) +
-      "&market=" +
-      market +
-      "&period=day&limit=180&t=" +
-      Date.now();
+    const url = API_BASE + "/kline?code=" + encodeURIComponent(code) + "&market=" + market + "&period=day&limit=180&t=" + Date.now();
     const res = await fetch(url, { cache: "no-store" });
     if (!res.ok) throw new Error("HTTP " + res.status);
     const data = await res.json();
@@ -526,10 +396,7 @@ async function loadData(code) {
 
     const klines = data.klines.map((k) => ({
       time: k.date || k.time,
-      open: +k.open,
-      high: +k.high,
-      low: +k.low,
-      close: +k.close,
+      open: +k.open, high: +k.high, low: +k.low, close: +k.close,
       volume: +k.volume || 0,
       changePercent: k.changePercent != null ? String(k.changePercent) : "",
     }));
@@ -541,44 +408,27 @@ async function loadData(code) {
     watchMeta[code] = { name: data.name || code, changePercent: chg };
     renderWatchlist();
 
-    candleSeries.setData(
-      klines.map((k) => ({
-        time: k.time,
-        open: k.open,
-        high: k.high,
-        low: k.low,
-        close: k.close,
-      }))
-    );
+    candleSeries.setData(klines.map((k) => ({ time: k.time, open: k.open, high: k.high, low: k.low, close: k.close })));
     PARAMS.ma.forEach((p) => maSeries[p] && maSeries[p].setData(ind.ma[p]));
     bollMid.setData(ind.boll.mid);
     bollUp.setData(ind.boll.up);
     bollLow.setData(ind.boll.low);
-    volumeSeries.setData(
-      klines.map((k) => ({
-        time: k.time,
-        value: k.volume,
-        color: k.close >= k.open ? "rgba(239,83,80,0.6)" : "rgba(38,166,154,0.6)",
-      }))
-    );
+    volumeSeries.setData(klines.map((k) => ({
+      time: k.time, value: k.volume,
+      color: k.close >= k.open ? "rgba(239,83,80,0.6)" : "rgba(38,166,154,0.6)",
+    })));
     kSeries.setData(ind.kdj.k);
     dSeries.setData(ind.kdj.d);
     jSeries.setData(ind.kdj.j);
 
-    const changeVal = parseFloat(
-      chg || (((last.close - prev.close) / prev.close) * 100).toFixed(2)
-    );
+    const changeVal = parseFloat(chg || (((last.close - prev.close) / prev.close) * 100).toFixed(2));
     const changeClass = changeVal > 0 ? "up" : changeVal < 0 ? "down" : "flat";
     const changeText = (changeVal > 0 ? "+" : "") + changeVal.toFixed(2) + "%";
 
-    status.innerHTML =
-      `<b>${data.name || code}</b> &nbsp; 现价:<b>${last.close}</b> &nbsp; ` +
-      `涨跌:<span class="${changeClass}">${changeText}</span>`;
+    status.innerHTML = `<b>${data.name || code}</b> &nbsp; 现价:<b>${last.close}</b> &nbsp; 涨跌:<span class="${changeClass}">${changeText}</span>`;
 
     const signals = generateSignals(klines, ind);
-    signalsDiv.textContent = signals.length
-      ? "【信号】" + signals.join(" | ")
-      : "暂无明显信号";
+    signalsDiv.textContent = signals.length ? "【信号】" + signals.join(" | ") : "暂无明显信号";
 
     requestAnimationFrame(() => {
       alignAllTimeScales();
@@ -589,19 +439,12 @@ async function loadData(code) {
     console.error(err);
     const errMsg = "加载失败：" + err.message;
 
-    // 手机端只在行情页显示错误提示
     if (window.matchMedia("(max-width: 960px)").matches) {
       const isChartPage = document.getElementById("panelChart").classList.contains("m-show");
-      if (isChartPage) {
-        status.textContent = errMsg;
-      } else {
-        status.textContent = "";
-      }
+      status.textContent = isChartPage ? errMsg : "";
     } else {
-      // 网页端正常显示
       status.textContent = errMsg;
     }
-
     signalsDiv.textContent = "请检查网络或云函数";
   }
 }
@@ -609,48 +452,36 @@ async function loadData(code) {
 function generateSignals(klines, ind) {
   const signals = [];
   if (klines.length < 30) return signals;
-
   const last = klines[klines.length - 1];
   const prev = klines[klines.length - 2];
-
   const lastK = ind.kdj.k[ind.kdj.k.length - 1]?.value;
   const prevK = ind.kdj.k[ind.kdj.k.length - 2]?.value;
   const lastD = ind.kdj.d[ind.kdj.d.length - 1]?.value;
   const prevD = ind.kdj.d[ind.kdj.d.length - 2]?.value;
   const lastJ = ind.kdj.j[ind.kdj.j.length - 1]?.value;
-
   const lastMid = ind.boll.mid[ind.boll.mid.length - 1]?.value;
-  const lastUp  = ind.boll.up[ind.boll.up.length - 1]?.value;
+  const lastUp = ind.boll.up[ind.boll.up.length - 1]?.value;
   const lastLow = ind.boll.low[ind.boll.low.length - 1]?.value;
-
-  const ma5  = ind.ma[5]?.[ind.ma[5].length - 1]?.value;
+  const ma5 = ind.ma[5]?.[ind.ma[5].length - 1]?.value;
   const ma10 = ind.ma[10]?.[ind.ma[10].length - 1]?.value;
   const ma30 = ind.ma[30]?.[ind.ma[30].length - 1]?.value;
 
   if (last.close >= lastUp) signals.push("触及BOLL上轨");
   if (last.close <= lastLow) signals.push("触及BOLL下轨");
   if (prev.close < lastMid && last.close > lastMid) signals.push("突破BOLL中轨");
-
   if (prevK < prevD && lastK > lastD) signals.push("KDJ金叉");
   if (prevK > prevD && lastK < lastD) signals.push("KDJ死叉");
   if (lastJ > 100) signals.push("KDJ超买");
   if (lastJ < 0) signals.push("KDJ超卖");
-
   if (lastK != null && lastJ != null) {
     if (lastJ > lastD) signals.push("kdj多头");
     else if (lastJ < lastD) signals.push("kdj空头");
   }
-
   if (ma5 != null && ma10 != null && ma30 != null) {
-    if (ma5 > ma10 && ma10 > ma30) {
-      signals.push("均线多头");
-    } else if (ma5 < ma10 && ma10 > ma30) {
-      signals.push("均线短空头");
-    } else if (ma5 < ma10 && ma10 < ma30) {
-      signals.push("均线压制空");
-    }
+    if (ma5 > ma10 && ma10 > ma30) signals.push("均线多头");
+    else if (ma5 < ma10 && ma10 > ma30) signals.push("均线短空头");
+    else if (ma5 < ma10 && ma10 < ma30) signals.push("均线压制空");
   }
-
   return signals;
 }
 
@@ -679,9 +510,7 @@ function calcBOLLTongDaXin(klines, midPeriod = 72, varPeriod = 73, mult = 2) {
   const closes = klines.map((k) => k.close);
   const midArr = new Array(n).fill(null);
   const var1Arr = new Array(n).fill(null);
-  const mid = [],
-    up = [],
-    low = [];
+  const mid = [], up = [], low = [];
   for (let i = 0; i < n; i++) {
     if (i >= midPeriod - 1) {
       let sum = 0;
@@ -692,13 +521,9 @@ function calcBOLLTongDaXin(klines, midPeriod = 72, varPeriod = 73, mult = 2) {
   }
   for (let i = 0; i < n; i++) {
     if (i < midPeriod - 1 + varPeriod - 1) continue;
-    let ok = true,
-      sumV = 0;
+    let ok = true, sumV = 0;
     for (let j = 0; j < varPeriod; j++) {
-      if (var1Arr[i - j] == null) {
-        ok = false;
-        break;
-      }
+      if (var1Arr[i - j] == null) { ok = false; break; }
       sumV += var1Arr[i - j];
     }
     if (!ok || midArr[i] == null) continue;
@@ -712,11 +537,8 @@ function calcBOLLTongDaXin(klines, midPeriod = 72, varPeriod = 73, mult = 2) {
 }
 
 function calcKDJ(klines, n) {
-  const kArr = [],
-    dArr = [],
-    jArr = [];
-  let k = 50,
-    d = 50;
+  const kArr = [], dArr = [], jArr = [];
+  let k = 50, d = 50;
   for (let i = 0; i < klines.length; i++) {
     if (i < n - 1) {
       kArr.push({ time: klines[i].time, value: NaN });
@@ -776,12 +598,9 @@ function renderValAccount() {
   }
   const level = valUser.level || "none";
   const left = valUser.freeQueriesLeft ?? valUser.trialQueriesLeft ?? "-";
-  const phone = valUser.phone
-    ? valUser.phone.slice(0, 3) + "****" + valUser.phone.slice(7)
-    : "";
+  const phone = valUser.phone ? valUser.phone.slice(0, 3) + "****" + valUser.phone.slice(7) : "";
   const mem = isMember() ? "会员" : "非会员";
-  if (el)
-    el.textContent = "已登录 " + phone + " | " + level + "(" + mem + ") | 剩余:" + left;
+  if (el) el.textContent = "已登录 " + phone + " | " + level + "(" + mem + ") | 剩余:" + left;
   if (st) st.textContent = mem + ":" + level;
   if (btnOut) btnOut.style.display = "inline-block";
   if (btnOutVal) btnOutVal.style.display = "inline-block";
@@ -877,16 +696,7 @@ async function doValLookup() {
   const headers = {};
   if (valUser && valUser.token) headers.Authorization = "Bearer " + valUser.token;
   try {
-    const res = await fetch(
-      API_BASE +
-        "/lookup?code=" +
-        encodeURIComponent(q) +
-        "&market=" +
-        valMarket +
-        "&t=" +
-        Date.now(),
-      { headers, cache: "no-store" }
-    );
+    const res = await fetch(API_BASE + "/lookup?code=" + encodeURIComponent(q) + "&market=" + valMarket + "&t=" + Date.now(), { headers, cache: "no-store" });
     const data = await res.json();
     if (!data.found) {
       status.textContent = data.message || "未找到";
@@ -900,17 +710,9 @@ async function doValLookup() {
       renderValAccount();
     }
     const rRes = await fetch(
-      API_BASE +
-        "/reveal?code=" +
-        encodeURIComponent(code) +
-        "&market=" +
-        valMarket +
-        "&order=MEMBER&phone=" +
-        (valUser ? valUser.phone : "") +
-        "&token=" +
-        (valUser ? valUser.token : "") +
-        "&t=" +
-        Date.now(),
+      API_BASE + "/reveal?code=" + encodeURIComponent(code) + "&market=" + valMarket +
+      "&order=MEMBER&phone=" + (valUser ? valUser.phone : "") +
+      "&token=" + (valUser ? valUser.token : "") + "&t=" + Date.now(),
       { headers, cache: "no-store" }
     );
     const rData = await rRes.json();
@@ -921,30 +723,22 @@ async function doValLookup() {
     }
     status.textContent = "";
     paywall.style.display = "block";
-
-    
- 
-
-
-paywall.innerHTML =
-  "<div style='text-align:center; padding: 8px 0;'>" +
-    "<p style='font-size:18px; font-weight:600; margin-bottom:12px;'>" +
-      (item["名称"] || item.name || "") +
-      " <span style='color:#f5c542; font-size:18px;'>(" + code + ")</span>" +
-    "</p>" +
-    "<p style='color:#ff9800; margin: 10px 0 16px; line-height:1.5;'>" +
-      "非会员注册登录5次免费查询，开通会员不限次数。" +
-    "</p>" +
-    "<button type='button' class='gold' style='width:50%; min-width:140px; padding:10px 0;' " +
-      "onclick=\"window.open('./vip.html','_blank')\">去开通</button>" +
-  "</div>";
+    paywall.innerHTML =
+      "<div style='text-align:center; padding: 8px 0;'>" +
+        "<p style='font-size:18px; font-weight:600; margin-bottom:12px;'>" +
+          (item["名称"] || item.name || "") +
+          " <span style='color:#f5c542; font-size:18px;'>(" + code + ")</span>" +
+        "</p>" +
+        "<p style='color:#ff9800; margin: 10px 0 16px; line-height:1.5;'>" +
+          "非会员注册登录5次免费查询，开通会员不限次数。" +
+        "</p>" +
+        "<button type='button' class='gold' style='width:50%; min-width:140px; padding:10px 0;' " +
+          "onclick=\"window.open('./vip.html','_blank')\">去开通</button>" +
+      "</div>";
   } catch (err) {
     status.textContent = "查询失败：" + err.message;
   }
 }
-
-
-
 
 function renderValResult(row) {
   const box = document.getElementById("val-result");
@@ -962,12 +756,7 @@ function renderValResult(row) {
     if (skip[key]) return;
     const val = String(row[key] == null ? "" : row[key]).trim();
     if (!val) return;
-    html +=
-      "<div class='val-cell'><div class='k'>" +
-      key +
-      "</div><div class='v'>" +
-      val +
-      "</div></div>";
+    html += "<div class='val-cell'><div class='k'>" + key + "</div><div class='v'>" + val + "</div></div>";
   });
   html += "</div>";
   box.innerHTML = html;
