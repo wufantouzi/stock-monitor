@@ -921,17 +921,30 @@ async function doValLookup() {
     }
     status.textContent = "";
     paywall.style.display = "block";
-    paywall.innerHTML =
-      "<div style='text-align:center'><p>" +
+
+    
+ 
+
+
+paywall.innerHTML =
+  "<div style='text-align:center; padding: 8px 0;'>" +
+    "<p style='font-size:18px; font-weight:600; margin-bottom:12px;'>" +
       (item["名称"] || item.name || "") +
-      " (" +
-      code +
-      ")</p><p style='color:#ff9800'> 非会员注册登录5次免费查询，开通会员不限次数。    </p>" +
-      "<button type='button' class='gold' onclick=\"window.open('./vip.html','_blank')\">去开通</button></div>";
+      " <span style='color:#f5c542; font-size:18px;'>(" + code + ")</span>" +
+    "</p>" +
+    "<p style='color:#ff9800; margin: 10px 0 16px; line-height:1.5;'>" +
+      "非会员注册登录5次免费查询，开通会员不限次数。" +
+    "</p>" +
+    "<button type='button' class='gold' style='width:50%; min-width:140px; padding:10px 0;' " +
+      "onclick=\"window.open('./vip.html','_blank')\">去开通</button>" +
+  "</div>";
   } catch (err) {
     status.textContent = "查询失败：" + err.message;
   }
 }
+
+
+
 
 function renderValResult(row) {
   const box = document.getElementById("val-result");
