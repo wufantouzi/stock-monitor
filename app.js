@@ -4,7 +4,7 @@ const DEFAULT_US_CODE = "AAPL";
 const DEFAULT_WATCHLIST = [DEFAULT_CODE, DEFAULT_US_CODE];  // 默认两只
 const MAX_WATCH = 5;
 const SESSION_KEY = "vango-session";
-const PARAMS = { ma: [5, 10, 30], bollMid: 72, bollVar: 72, bollMult: 2, kdjN: 50 };
+const PARAMS = { ma: [5, 10, 30], bollMid: 48, bollVar: 48, bollMult: 2, kdjN: 50 };
 
 let chart, volumeChart, kdjChart;
 let candleSeries, maSeries = {};
@@ -620,6 +620,7 @@ function generateSignals(klines, ind) {
   const lastMid = ind.boll.mid[ind.boll.mid.length - 1]?.value;
   const lastUp = ind.boll.up[ind.boll.up.length - 1]?.value;
   const lastLow = ind.boll.low[ind.boll.low.length - 1]?.value;
+  
   if (last.close >= lastUp) signals.push("触及BOLL上轨");
   if (last.close <= lastLow) signals.push("触及BOLL下轨");
   if (prev.close < lastMid && last.close > lastMid) signals.push("突破BOLL中轨");
